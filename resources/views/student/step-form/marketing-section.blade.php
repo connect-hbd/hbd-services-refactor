@@ -367,7 +367,7 @@
 
                     <div class="flex items-center gap-3">
                         <button type="submit"
-                            class="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-emerald-700">
+                            class="flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-brand-700">
                             <iconify-icon icon="lucide:check" class="text-sm"></iconify-icon>
                             Save Information
                         </button>
