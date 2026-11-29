@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Student\StudentReferralRequest;
 use App\Http\Requests\Student\UpdateAcademicInformationRequest;
 use App\Http\Requests\Student\UpdateEnglishProficiencyRequest;
+use App\Http\Requests\Student\UpdateHlaEnglishProficiencyRequest;
 use App\Http\Requests\Student\UpdateImmigrationHistoryRequest;
 use App\Http\Requests\Student\UpdatePersonalInformationRequest;
 use App\Http\Requests\Student\UpdateStudyPlanRequest;
@@ -186,7 +187,15 @@ class ProfileController extends Controller
 
     public function englishProficiency(Request $request)
     {
-        return view('student.hla');
+        $user    = $request->user();
+        $student = $user->student;
+
+        abort_if(! $student, 404, 'Student profile not found.');
+        $proficiency = $student->englishProficiency;
+        $phones = $student->phones()->orderBy('sort_order')->get();
+        $emails = $student->emails()->orderBy('sort_order')->get();
+
+        return view('student.hla', compact('user', 'student', 'proficiency', 'phones', 'emails'));
     }
 
     public function dashboard()
@@ -357,6 +366,51 @@ class ProfileController extends Controller
         $student->advanceStepTo(3);
 
         return redirect()->route('student.study-abroad', ['step' => 4]);
+    }
+
+    public function updateHlaEnglishProficiency(
+        UpdateHlaEnglishProficiencyRequest $request
+    ): RedirectResponse {
+        $student = $request->user()->student;
+        abort_if(! $student, 404, 'Student profile not found.');
+
+        $validated = $request->validated();
+
+        DB::transaction(function () use ($student, $request, $validated) {
+            $userChanges = $this->changedOnly(
+                $request->user(),
+                Arr::only($validated, ['name', 'email', 'phone'])
+            );
+            if ($userChanges !== []) {
+                $request->user()->update($userChanges);
+            }
+
+            $studentChanges = $this->changedOnly($student, Arr::only($validated, ['gender']));
+            if ($studentChanges !== []) {
+                $student->update($studentChanges);
+            }
+
+            if (array_key_exists('alt_phone', $validated)) {
+                $this->syncAlternativePhones($student, $validated['alt_phone'] ?? []);
+            }
+            if (array_key_exists('alt_email', $validated)) {
+                $this->syncAlternativeEmails($student, $validated['alt_email'] ?? []);
+            }
+
+            $proficiency = $student->englishProficiency()
+                ->firstOrNew(['student_id' => $student->id]);
+            $proficiency->fill([
+                'status' => 'will',
+                'course_name' => $validated['test_type'],
+                'mode' => $validated['class_mode'],
+                'target_score' => $validated['target_score'] ?? null,
+                'exam_date' => $validated['exam_date'] ?? null,
+                'note' => $validated['notes'] ?? null,
+            ])->save();
+        });
+
+        return redirect()->route('student.student-dashboard')
+            ->with('success', 'English proficiency profile updated successfully.');
     }
 
     // =========================================================================
@@ -537,7 +591,7 @@ class ProfileController extends Controller
                     $record = $byId->get((int) $refusal['id']);
                 } else {
                     $record = $existing->first(
-                        fn ($item) => (int) $item->sort_order === $index
+                        fn($item) => (int) $item->sort_order === $index
                             && ! in_array($item->id, $keptIds, true)
                     );
                 }
@@ -546,7 +600,7 @@ class ProfileController extends Controller
                     'status'      => 'yes',
                     'sort_order'  => $refusal['sort_order'] ?? $index,
                     'country'     => $refusal['country'],
-                    'refusal_date'=> $refusal['refusal_date'] ?? null,
+                    'refusal_date' => $refusal['refusal_date'] ?? null,
                     'grounds'     => $refusal['grounds'] ?? null,
                 ];
 

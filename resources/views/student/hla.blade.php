@@ -3,10 +3,11 @@
 @section('content')
 <div class="py-6 sm:py-10"
      x-data="{
-        testType: '',
-        classMode: 'Live Online Classes',
-        targetScore: '',
-        notes: '',
+        testType: @js(old('test_type', $proficiency?->course_name ?? '')),
+        classMode: @js(old('class_mode', $proficiency?->mode ?? 'Live Online Classes')),
+        targetScore: @js(old('target_score', $proficiency?->target_score ?? '')),
+        examDate: @js(old('exam_date', $proficiency?->exam_date?->format('Y-m-d') ?? '')),
+        notes: @js(old('notes', $proficiency?->note ?? '')),
         isSubmitting: false,
         courses: [
             { id: 'IELTS Academic', title: 'IELTS Academic', tag: 'Most Popular', desc: 'For higher education & global university admission', icon: 'lucide:graduation-cap' },
@@ -39,9 +40,10 @@
         </div> --}}
 
         <!-- Main Form Card -->
-        <form action="#" method="POST"
+        <form action="{{ route('student.english-proficiency.hla.update') }}" method="POST"
               class="bg-white dark:bg-neutral-900 rounded-2xl shadow-sm border p-4 sm:p-6 border-neutral-200/80 dark:border-neutral-800 overflow-hidden">
             @csrf
+            @method('PUT')
 
             @include('student.step-form.personal-info-hla')
 
@@ -147,7 +149,7 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <!-- Target Score -->
-                        <div class="sm:col-span-2">
+                        <div>
                             <label for="target_score" class="block mb-1.5 text-sm font-medium text-neutral-700 dark:text-neutral-300">
                                 Target Score & Tentative Exam Date <span class="text-neutral-400 font-normal">(Optional)</span>
                             </label>
@@ -156,14 +158,24 @@
                                     <iconify-icon icon="lucide:target" class="text-base"></iconify-icon>
                                 </div>
                                 <input
-                                    type="text"
+                                    type="number"
                                     id="target_score"
                                     name="target_score"
+                                    step="0.01"
+                                    min="0"
                                     x-model="targetScore"
                                     placeholder="Enter your target score..."
                                     class="w-full h-11 pl-10 pr-3.5 text-sm placeholder:text-neutral-400 rounded-xl border border-neutral-200 bg-neutral-50/40 dark:bg-neutral-800/50 dark:border-neutral-700/80 text-neutral-800 dark:text-neutral-200 focus:bg-white dark:focus:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all"
                                 />
                             </div>
+                        </div>
+
+                        <div>
+                            <label for="exam_date" class="block mb-1.5 text-sm font-medium text-neutral-700 dark:text-neutral-300">
+                                Tentative Exam Date <span class="text-neutral-400 font-normal">(Optional)</span>
+                            </label>
+                            <input type="date" id="exam_date" name="exam_date" x-model="examDate"
+                                class="w-full h-11 px-3.5 text-sm rounded-xl border border-neutral-200 bg-neutral-50/40 dark:bg-neutral-800/50 dark:border-neutral-700/80 text-neutral-800 dark:text-neutral-200 focus:bg-white dark:focus:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all">
                         </div>
 
                         <!-- Notes -->
