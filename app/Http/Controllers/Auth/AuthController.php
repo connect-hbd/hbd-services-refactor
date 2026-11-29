@@ -3,23 +3,27 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\ContactPoint;
+use App\Models\Contacts;
 use App\Models\Student;
+use App\Models\student\StudentEmail;
+use App\Models\student\StudentPhone;
 use App\Models\User;
-use App\Services\ContactService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
     public function showLoginForm(): View|RedirectResponse
     {
-       if (Auth::check() && Auth::user()->isActive() && Auth::user()->rolePrefix()) {
+        if (Auth::check() && Auth::user()->isActive() && Auth::user()->rolePrefix()) {
             return redirect()->route('role.dashboard', ['role' => Auth::user()->rolePrefix()]);
         }
 
@@ -27,7 +31,6 @@ class AuthController extends Controller
             'title' => 'Login',
         ]);
     }
-
 
     public function login(Request $request): RedirectResponse
     {
@@ -40,7 +43,7 @@ class AuthController extends Controller
         $remember = (bool) ($credentials['remember'] ?? false);
         unset($credentials['remember']);
 
-        if (!Auth::attempt($credentials, $remember)) {
+        if (! Auth::attempt($credentials, $remember)) {
             throw ValidationException::withMessages([
                 'email' => __('auth.failed'),
             ]);
@@ -50,7 +53,7 @@ class AuthController extends Controller
 
         $user = $request->user();
 
-        if (!$user->isActive() || !$user->rolePrefix()) {
+        if (! $user->isActive() || ! $user->rolePrefix()) {
             Auth::logout();
 
             $request->session()->invalidate();
@@ -70,7 +73,6 @@ class AuthController extends Controller
         ]);
     }
 
-
     public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
@@ -82,7 +84,7 @@ class AuthController extends Controller
     }
 
     public function showRegister()
-    {      
+    {
 
         return view('backend.pages.auth.signup');
     }
@@ -97,11 +99,9 @@ class AuthController extends Controller
             'title' => 'Check In',
         ]);
     }
-   
-    public function register(
-        Request $request,
-        ContactService $contactService
-    ) {
+
+    public function register(Request $request): RedirectResponse
+    {
         $validatedData = $request->validate([
             'first_name' => [
                 'required',
@@ -135,78 +135,64 @@ class AuthController extends Controller
             ],
         ]);
 
-        /*Normalize primary contacts */
+        /* Normalize primary contacts */
 
-        $phone = preg_replace('/\D/', '', $validatedData['phone']);
+        $phone = $this->normalizePhone($validatedData['phone']);
+        $email = $this->normalizeEmail($validatedData['email']);
+        $this->assertContactsAvailable($phone, $email);
 
-        $email = $contactService->normalizeEmail(
-            $validatedData['email']
-        );
+        try {
+            DB::transaction(function () use ($validatedData, $phone, $email) {
+                // Recheck after entering the transaction to catch concurrent registrations.
+                $this->assertContactsAvailable($phone, $email);
+                $fullName = trim(
+                    $validatedData['first_name'].' '.
+                        $validatedData['last_name']
+                );
 
-        /*Check phone/email uniqueness everywhere */
+                /* User */
 
-        $errors = [];
-        if (User::where('phone', $phone)->exists() || \App\Models\ContactPoint::where('type', 'phone')->where('normalized_value', $phone)->exists()) {
-            $errors['phone'] = 'This phone number is already registered';
+                $user = User::create([
+                    'name' => $fullName,
+
+                    // Primary contacts
+                    'email' => $email,
+                    'phone' => $phone,
+
+                    'password' => Hash::make($validatedData['password']),
+
+                    'status' => 'active',
+
+                    'primary_role_id' => 4,
+                ]);
+
+                /* Student */
+
+                Student::create([
+                    'user_id' => $user->id,
+
+                    'student_number' => 'STU-'.
+                        str_pad(
+                            $user->id,
+                            6,
+                            '0',
+                            STR_PAD_LEFT
+                        ),
+
+                    'first_name' => $validatedData['first_name'],
+
+                    'last_name' => $validatedData['last_name'],
+                ]);
+            });
+        } catch (QueryException $exception) {
+            if ($this->isUniqueConstraintViolation($exception)) {
+                throw ValidationException::withMessages([
+                    'phone' => 'This phone number or email is already registered.',
+                    'email' => 'This phone number or email is already registered.',
+                ]);
+            }
+            throw $exception;
         }
-        if (User::whereRaw('LOWER(email) = ?', [$email])->exists() || \App\Models\ContactPoint::where('type', 'email')->whereRaw('LOWER(normalized_value) = ?', [$email])->exists()) {
-            $errors['email'] = 'This email is already registered';
-        }
-        if ($errors) {
-            throw ValidationException::withMessages($errors);
-        }
-
-        /*Create user + student */
-
-        DB::transaction(function () use (
-            $validatedData,
-            $phone,
-            $email,
-        ) {
-            $fullName = trim(
-                $validatedData['first_name'] . ' ' .
-                    $validatedData['last_name']
-            );
-
-            /*User */
-
-            $user = User::create([
-                'name' => $fullName,
-
-                // Primary contacts
-                'email' => $email,
-                'phone' => $phone,
-
-                'password' => Hash::make(
-                    $validatedData['password']
-                ),
-
-                'status' => 'active',
-
-                'primary_role_id' => 4,
-            ]);
-
-            /*Student */
-
-            Student::create([
-                'user_id' => $user->id,
-
-                'student_number' =>
-                'STU-' .
-                    str_pad(
-                        $user->id,
-                        6,
-                        '0',
-                        STR_PAD_LEFT
-                    ),
-
-                'first_name' =>
-                $validatedData['first_name'],
-
-                'last_name' =>
-                $validatedData['last_name'],
-            ]);
-        });
 
         return redirect()
             ->to('/login')
@@ -222,13 +208,11 @@ class AuthController extends Controller
         $validated = $request->validate([
             'phone' => [
                 'nullable',
-                'required_without:email',
                 'string',
-                'regex:/^01[0-9]{9}$/',
             ],
             'email' => [
                 'nullable',
-                'required_without:phone',
+                'string',
                 'email',
                 'max:255',
             ],
@@ -239,22 +223,25 @@ class AuthController extends Controller
         ]);
 
         // 2. Only one contact method allowed
-        if (!empty($validated['phone']) && !empty($validated['email'])) {
+        if (filled($validated['phone'] ?? null) === filled($validated['email'] ?? null)) {
             throw ValidationException::withMessages([
-                'phone' => 'Please enter either phone number or email, not both.',
+                'phone' => 'Please enter either a phone number or an email address, but not both.',
             ]);
         }
 
         // 3. Normalize phone
         $phone = null;
 
-        if (!empty($validated['phone'])) {
-            $phone = preg_replace('/\D/', '', $validated['phone']);
+        if (! empty($validated['phone'])) {
+            $phone = $this->normalizePhone($validated['phone']);
+            if (! preg_match('/^01[0-9]{9}$/', $phone)) {
+                throw ValidationException::withMessages(['phone' => 'Enter a valid Bangladeshi phone number (01XXXXXXXXX).']);
+            }
         }
 
         // 4. Normalize email
-        $email = !empty($validated['email'])
-            ? mb_strtolower(trim($validated['email']))
+        $email = ! empty($validated['email'])
+            ? $this->normalizeEmail($validated['email'])
             : null;
 
         // 5. Find existing user
@@ -263,79 +250,71 @@ class AuthController extends Controller
         if ($phone !== null) {
             $user = User::where('phone', $phone)->first();
         } elseif ($email !== null) {
-            $user = User::where('email', $email)->first();
+            $user = User::whereRaw('LOWER(TRIM(email)) = ?', [$email])->first();
         }
 
         // 6. Existing user login
         if ($user) {
 
             // Check account status
-            if (!$user->isActive()) {
+            if (! $user->isActive()) {
                 throw ValidationException::withMessages([
-                    $phone ? 'phone' : 'email' =>
-                    'Your account is inactive. Please contact support.',
+                    $phone ? 'phone' : 'email' => 'Your account is inactive. Please contact support.',
                 ]);
             }
 
             // Only student role allowed
             if ((int) $user->primary_role_id !== 4) {
                 throw ValidationException::withMessages([
-                    $phone ? 'phone' : 'email' =>
-                    'You can not login. Please contact admin.',
+                    $phone ? 'phone' : 'email' => 'You can not login. Please contact admin.',
                 ]);
             }
 
             // Check student profile
             $student = Student::where('user_id', $user->id)->first();
 
-            if (!$student) {
+            if (! $student) {
                 throw ValidationException::withMessages([
-                    $phone ? 'phone' : 'email' =>
-                    'Student profile not found. Please contact support.',
+                    $phone ? 'phone' : 'email' => 'Student profile not found. Please contact support.',
                 ]);
             }
         } else {
 
             // 7. Create new user and student
-            $user = DB::transaction(function () use ($phone, $email) {
+            try {
+                $user = DB::transaction(function () use ($phone, $email) {
+                    $this->assertContactsAvailable($phone, $email);
 
-                // Check duplicate phone
-                if ($phone && User::where('phone', $phone)->exists()) {
+                    // Create user
+                    $user = User::create([
+                        'name' => null,
+                        'phone' => $phone,
+                        'email' => $email,
+                        'password' => Hash::make(Str::random(64)),
+                        'status' => 'active',
+                        'primary_role_id' => 4,
+                    ]);
+
+                    // Create student
+                    Student::create([
+                        'user_id' => $user->id,
+
+                        'student_number' => 'STU-'.
+                            str_pad($user->id, 6, '0', STR_PAD_LEFT),
+                        'first_name' => null,
+                        'last_name' => null,
+                    ]);
+
+                    return $user;
+                });
+            } catch (QueryException $exception) {
+                if ($this->isUniqueConstraintViolation($exception)) {
                     throw ValidationException::withMessages([
-                        'phone' => 'This phone number is already registered.',
+                        $phone ? 'phone' : 'email' => 'This phone number or email is already registered.',
                     ]);
                 }
-
-                // Check duplicate email
-                if ($email && User::where('email', $email)->exists()) {
-                    throw ValidationException::withMessages([
-                        'email' => 'This email address is already registered.',
-                    ]);
-                }
-
-                // Create user
-                $user = User::create([
-                    'name' => null,
-                    'phone' => $phone,
-                    'email' => $email,
-                    'password' => bcrypt(Str::random(64)),
-                    'status' => 'active',
-                    'primary_role_id' => 4,
-                ]);
-
-                // Create student
-                Student::create([
-                    'user_id' => $user->id,
-
-                    'student_number' => 'STU-' .
-                        str_pad($user->id, 6, '0', STR_PAD_LEFT),
-                    'first_name' =>null,
-
-                'last_name' =>null,
-                ]);
-
-                return $user;
-            });
+                throw $exception;
+            }
         }
 
         // 8. Login without password
@@ -358,24 +337,73 @@ class AuthController extends Controller
         $identifier = trim($data['identifier']);
         if (filter_var($identifier, FILTER_VALIDATE_EMAIL)) {
             $identifier = mb_strtolower($identifier);
-            $user = User::whereRaw('LOWER(email) = ?', [$identifier])->first();
+            $user = User::whereRaw('LOWER(TRIM(email)) = ?', [$identifier])->first();
             $field = 'identifier';
         } else {
             $phone = preg_replace('/\D/', '', $identifier);
-            if (!preg_match('/^01[0-9]{9}$/', $phone)) {
+            if (! preg_match('/^01[0-9]{9}$/', $phone)) {
                 throw ValidationException::withMessages(['identifier' => 'Enter a valid email address or Bangladeshi phone number (01XXXXXXXXX).']);
             }
             $user = User::where('phone', $phone)->first();
             $field = 'identifier';
         }
-        if (!$user) {
+        if (! $user) {
             throw ValidationException::withMessages([$field => 'No account was found with that phone number or email.']);
         }
-        if (!$user->isActive()) {
+        if (! $user->isActive()) {
             throw ValidationException::withMessages([$field => 'Your account is inactive. Please contact support.']);
+        }
+        if ((int) $user->primary_role_id !== 4 || ! $user->student()->exists()) {
+            throw ValidationException::withMessages([$field => 'This account does not have an active student profile. Please contact support.']);
         }
         Auth::login($user, (bool) $request->boolean('remember'));
         $request->session()->regenerate();
+
         return redirect()->route('student.student-profile')->with('message', 'Check-in successful. Welcome!');
+    }
+
+    private function normalizePhone(string $phone): string
+    {
+        return preg_replace('/\D/', '', $phone) ?? '';
+    }
+
+    private function normalizeEmail(string $email): string
+    {
+        return mb_strtolower(trim($email));
+    }
+
+    /** Check primary and alternate contacts, including legacy contact submissions. */
+    private function assertContactsAvailable(?string $phone, ?string $email): void
+    {
+        $errors = [];
+        if ($phone !== null) {
+            $phoneExists = User::where('phone', $phone)->exists()
+                || StudentPhone::where('phone', $phone)->exists()
+                || ContactPoint::where('type', 'phone')->where(function ($query) use ($phone) {
+                    $query->where('normalized_value', $phone)->orWhere('value', $phone);
+                })->exists()
+                || Contacts::whereRaw("REPLACE(REPLACE(REPLACE(REPLACE(phone, '+', ''), '-', ''), ' ', ''), '(', '') = ?", [$phone])->exists();
+            if ($phoneExists) {
+                $errors['phone'] = 'This phone number is already registered.';
+            }
+        }
+        if ($email !== null) {
+            $emailExists = User::whereRaw('LOWER(TRIM(email)) = ?', [$email])->exists()
+                || StudentEmail::whereRaw('LOWER(TRIM(email)) = ?', [$email])->exists()
+                || ContactPoint::where('type', 'email')->whereRaw('LOWER(TRIM(normalized_value)) = ?', [$email])->exists()
+                || ContactPoint::where('type', 'email')->whereRaw('LOWER(TRIM(value)) = ?', [$email])->exists()
+                || Contacts::whereRaw('LOWER(TRIM(email)) = ?', [$email])->exists();
+            if ($emailExists) {
+                $errors['email'] = 'This email address is already registered.';
+            }
+        }
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    private function isUniqueConstraintViolation(QueryException $exception): bool
+    {
+        return in_array($exception->getCode(), ['23000', '23505'], true);
     }
 }
