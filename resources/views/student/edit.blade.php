@@ -72,7 +72,7 @@
                                 <button type="button" x-ref="tab_{{ $num }}"
                                     @click="maxStep >= {{ $num }} && goTo({{ $num }})"
                                     :disabled="maxStep < {{ $num }}"
-                                    class="group relative flex items-center gap-2 px-4 py-3.5 my-1 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                                    class="group relative flex items-center gap-2 px-4 py-3.5 my-1 rounded-xl text-sm font-semibold whitespace-nowrap transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                                     :class="{
                                         'text-brand-600 dark:text-brand-400 bg-brand-50/70 dark:bg-brand-950/40': currentStep ===
                                             {{ $num }},
@@ -189,7 +189,7 @@
                                     Submission Guidelines
                                 </h2>
                                 <p class="text-xs text-neutral-500 dark:text-neutral-400">
-                                    Follow each step to complete your application.
+                                    Follow each step to get best service.
                                 </p>
                             </div>
                         </div>
@@ -204,21 +204,21 @@
 
                     {{-- Modal Body --}}
                     <div class="flex-1 overflow-y-auto px-5 py-6 sm:px-6">
-                        <div class="mb-5 flex items-center gap-3">
+                        <div class="mb-2 flex items-center gap-3">
                             <div
                                 class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-950/50 dark:text-brand-400">
                                 <iconify-icon :icon="guidelineSteps[currentStep].icon" class="text-2xl"></iconify-icon>
                             </div>
                             <div>
                                 <p class="text-[10px] font-bold uppercase tracking-widest text-brand-500">
-                                    Application Guide
+                                    Form Submission Guide
                                 </p>
-                                <h3 class="text-lg font-bold text-neutral-900 dark:text-white"
+                                <h3 class="text-lg font-bold text-neutral-900 dark:text-white leading-6"
                                     x-text="guidelineSteps[currentStep].title"></h3>
                             </div>
                         </div>
 
-                        <p class="mb-5 text-sm leading-6 text-neutral-600 dark:text-neutral-400"
+                        <p class="mb-3 text-sm leading-5 text-neutral-600 dark:text-neutral-400"
                             x-text="guidelineSteps[currentStep].description"></p>
 
                         <div class="space-y-3">
@@ -229,7 +229,7 @@
                                         class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700 dark:bg-brand-900 dark:text-brand-300">
                                         <span x-text="index + 1"></span>
                                     </div>
-                                    <p class="text-sm leading-6 text-neutral-700 dark:text-neutral-300" x-text="item"></p>
+                                    <p class="text-sm leading-6 text-neutral-500 dark:text-neutral-300" x-text="item"></p>
                                 </div>
                             </template>
                         </div>

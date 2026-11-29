@@ -297,7 +297,7 @@
 
                      @auth
                          <a href="{{ auth()->user()->rolePrefix() === 'student'
-                             ? route('student.dashboard')
+                             ? route('student.student-profile')
                              : route('role.dashboard', ['role' => auth()->user()->rolePrefix()]) }}"
                              class="overflow-hidden rounded-full h-10 w-10 block">
 
