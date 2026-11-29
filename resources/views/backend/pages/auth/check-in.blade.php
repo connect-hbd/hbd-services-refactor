@@ -45,7 +45,7 @@
                     <div class="space-y-1">
                         @if ($errors->any())
                             <div
-                                class="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50/80 px-3.5 py-3 text-xs text-red-600 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300 sm:text-sm">
+                                class="mb-3 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50/80 px-3.5 py-3 text-xs text-red-600 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300 sm:text-sm">
                                 <iconify-icon icon="lucide:alert-circle" class="mt-0.5 shrink-0 text-base"></iconify-icon>
                                 <span>{{ $errors->first() }}</span>
                             </div>
