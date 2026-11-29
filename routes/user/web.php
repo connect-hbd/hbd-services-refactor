@@ -92,6 +92,7 @@ Route::prefix('student')
     ->middleware(['auth', 'active.user'])
     ->group(function () {
         Route::get('/profile', [ProfileController::class, 'profile'])->name('student-profile');        
+        Route::post('/profile', [ProfileController::class, 'saveService'])->name('student-service');        
 
         Route::get('/study-abroad', [ProfileController::class, 'studyAbroad'])->name('study-abroad');
         Route::get('/english-proficiency', [ProfileController::class, 'englishProficiency'])->name('english-proficiency');

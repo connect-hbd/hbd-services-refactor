@@ -33,6 +33,8 @@ class Student extends Model
         'passport_issue_date',
         'passport_expiry_date',
         'service_type',
+        'selected_services',
+        'active_service',
         'created_by',
         'owner_id',
         'owner_team_id',
@@ -45,6 +47,7 @@ class Student extends Model
             'passport_issue_date' => 'date',
             'passport_expiry_date' => 'date',
             'profile_step' => 'integer',
+            'selected_services' => 'array',
         ];
     }
 

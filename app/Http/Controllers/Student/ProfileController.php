@@ -41,6 +41,28 @@ class ProfileController extends Controller
         return view('student.index');
     }
 
+    public function saveService(Request $request)
+    {
+        $validated = $request->validate([
+            'service' => ['required', 'string', 'in:study-abroad,english-proficiency'],
+        ]);
+
+        $student = $request->user()->student;
+        abort_if(! $student, 404, 'Student profile not found.');
+
+        $selectedServices = $student->selected_services ?? [];
+        $selectedServices[] = $validated['service'];
+
+        $student->update([
+            'active_service' => $validated['service'],
+            'selected_services' => array_values(array_unique($selectedServices)),
+        ]);
+
+        return redirect()->route($validated['service'] === 'study-abroad'
+            ? 'student.study-abroad'
+            : 'student.english-proficiency');
+    }
+
     public function accountSettings(Request $request)
     {
         $user = $request->user();

@@ -305,7 +305,25 @@
                 'english-proficiency': '/student/english-proficiency'
             };
 
-            window.location.href = routes[selected.value];
+            fetch(@json(route('student.student-service')), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'text/html',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? ''
+                },
+                body: JSON.stringify({ service: selected.value })
+            }).then((response) => {
+                if (response.redirected) {
+                    window.location.href = response.url;
+                    return;
+                }
+
+                throw new Error('Unable to save the selected service.');
+            }).catch(() => {
+                error.textContent = 'Unable to save your selection. Please try again.';
+                error.classList.remove('hidden');
+            });
         }
 
         document.querySelectorAll('input[name="service"]').forEach((input) => {

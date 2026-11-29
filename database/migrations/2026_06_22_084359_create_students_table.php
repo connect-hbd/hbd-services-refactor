@@ -35,7 +35,9 @@ return new class extends Migration
             $table->date('passport_expiry_date')->nullable();
 
             // Service Information
-            $table->string('service_type')->nullable();
+            $table->json('selected_services')->nullable();
+
+            $table->string('active_service')->nullable();
 
             // Ownership
             $table->foreignId('created_by')
