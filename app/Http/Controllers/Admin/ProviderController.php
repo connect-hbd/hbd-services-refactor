@@ -82,18 +82,13 @@ public function show(Request $request, string $role, Provider $provider)
     $provider->load([
         'user',
         'campuses.university',
-        'campuses.campus',
     ]);
 
     // Get all universities with their campuses.
     $universities = University::query()
         ->with([
             'campuses' => function ($query) {
-                $query->select(
-                    'id',
-                    'university_id',
-                    'name'
-                )->orderBy('name');
+                $query->select('id', 'university_id', 'name')->orderBy('name');
             },
         ])
         ->orderBy('name')
@@ -113,19 +108,66 @@ public function show(Request $request, string $role, Provider $provider)
     ]);
 }
 
-    /** Replace a provider's university campus assignments. */
+    /** Add or replace campus assignments for one university. */
     public function addNewScope(Request $request, string $role, Provider $provider): RedirectResponse
     {
         abort_unless($request->user()->can('provider.edit'), 403);
 
         $validated = $request->validate([
-            'campus_ids' => ['sometimes', 'array'],
-            'campus_ids.*' => ['required', 'uuid', 'distinct', Rule::exists('university_campuses', 'id')],
+            'university_id' => ['required', 'uuid', 'exists:universities,id'],
+            'campus_ids' => ['required', 'array', 'min:1'],
+            'campus_ids.*' => [
+                'required', 'uuid', 'distinct',
+                Rule::exists('university_campuses', 'id')->where('university_id', $request->input('university_id')),
+            ],
         ]);
 
-        $provider->campuses()->sync($validated['campus_ids'] ?? []);
+        $this->syncUniversityCampuses($provider, $validated['university_id'], $validated['campus_ids']);
 
-        return back()->with('success', 'University and campus assignments saved successfully.');
+        return back()->with('success', 'Agent/Provider Scope saved successfully.');
+    }
+
+    public function editScope(Request $request, string $role, Provider $provider, string $scope): RedirectResponse
+    {
+        abort_unless($request->user()->can('provider.edit'), 403);
+        abort_unless(University::whereKey($scope)->exists(), 404);
+
+        $validated = $request->validate([
+            'university_id' => ['required', 'uuid', Rule::in([$scope])],
+            'campus_ids' => ['required', 'array', 'min:1'],
+            'campus_ids.*' => [
+                'required', 'uuid', 'distinct',
+                Rule::exists('university_campuses', 'id')->where('university_id', $scope),
+            ],
+        ]);
+
+        $this->syncUniversityCampuses($provider, $scope, $validated['campus_ids']);
+
+        return back()->with('success', 'Agent/Provider Scope updated successfully.');
+    }
+
+    public function deleteScope(Request $request, string $role, Provider $provider, string $scope): RedirectResponse
+    {
+        abort_unless($request->user()->can('provider.edit'), 403);
+        abort_unless(University::whereKey($scope)->exists(), 404);
+
+        $campusIds = $provider->campuses()
+            ->where('university_id', $scope)
+            ->pluck('university_campuses.id');
+
+        $provider->campuses()->detach($campusIds);
+
+        return back()->with('success', 'Agent/Provider Scope removed successfully.');
+    }
+
+    private function syncUniversityCampuses(Provider $provider, string $universityId, array $campusIds): void
+    {
+        $otherCampusIds = $provider->campuses()
+            ->where('university_id', '!=', $universityId)
+            ->pluck('university_campuses.id')
+            ->all();
+
+        $provider->campuses()->sync(array_values(array_unique([...$otherCampusIds, ...$campusIds])));
     }
 
     /**

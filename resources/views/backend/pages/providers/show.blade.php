@@ -148,16 +148,16 @@
                                     $firstScope = $scopeGroup->first();
 
                                     $scopeData = [
-                                        'id' => $firstScope->id,
+                                        'id' => $firstScope->university_id,
                                         'university_id' => $firstScope->university_id,
                                         'university' => optional($firstScope->university)->name ?? '—',
-                                        'campus' => $scopeGroup->pluck('campus.name')->filter()->implode(', '),
-                                        'campus_ids' => $scopeGroup->pluck('campus_id')->filter()->values()->all(),
+                                        'campus' => $scopeGroup->pluck('name')->filter()->implode(', '),
+                                        'campus_ids' => $scopeGroup->pluck('id')->filter()->values()->all(),
                                         'campuses' => $scopeGroup
-                                            ->map(function ($scope) {
+                                            ->map(function ($campus) {
                                                 return [
-                                                    'id' => $scope->campus_id,
-                                                    'name' => optional($scope->campus)->name,
+                                                    'id' => $campus->id,
+                                                    'name' => $campus->name,
                                                 ];
                                             })
                                             ->filter(fn($c) => filled($c['id']) && filled($c['name']))
@@ -188,10 +188,10 @@
                                     <td class="px-5 py-4">
                                         <div class="flex flex-wrap gap-1.5">
                                             @forelse($scopeGroup as $scopeItem)
-                                                @if(optional($scopeItem->campus)->name)
+                                                @if($scopeItem->name)
                                                     <span class="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-xs font-medium text-neutral-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200">
                                                         <iconify-icon icon="lucide:map-pin" class="text-[11px] text-[#1968b2]"></iconify-icon>
-                                                        {{ $scopeItem->campus->name }}
+                                                        {{ $scopeItem->name }}
                                                     </span>
                                                 @endif
                                             @empty

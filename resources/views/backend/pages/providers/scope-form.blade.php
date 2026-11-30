@@ -43,7 +43,7 @@
         {{-- University Dropdown --}}
         <div class="md:col-span-5">
 
-            <label class="mb-1.5 block text-xs font-medium text-neutral-700 dark:text-neutral-300">
+            <label class="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">
                 University <span class="text-red-500">*</span>
             </label>
 
@@ -82,10 +82,6 @@
       {{-- Campus Multi-Select --}}
 <div class="md:col-span-7">
 
-    <label class="mb-1.5 block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-        Campuses <span class="text-red-500">*</span>
-    </label>
-
     <div class="relative">
 
         {{-- Disabled Placeholder --}}
@@ -100,13 +96,12 @@
         <div x-show="selectedUniversityId" x-cloak>
 
             <x-form.multi-select
+                id="scope-campus-selector"
                 name="campus_ids[]"
                 label="Select Campuses"
                 :options="[]"
                 :selected="old('campus_ids', [])"
                 placeholder="Select campuses..."
-                x-bind:options="availableCampuses"
-                x-bind:selected="selectedCampusIds"
             />
 
         </div>
@@ -147,6 +142,9 @@
 
             init() {
                 this.syncCampuses();
+
+                window.addEventListener('university-scope:edit', event => this.loadScope(event.detail));
+                window.addEventListener('university-scope:reset', () => this.resetForm());
             },
 
             onUniversityChange() {
@@ -175,6 +173,8 @@
                 this.selectedCampusIds = this.selectedCampusIds.filter(
                     id => validIds.includes(String(id))
                 );
+
+                this.syncMultiSelect(this.selectedCampusIds);
             },
 
             updateSelectedCampuses(event) {
@@ -206,12 +206,27 @@
                 this.selectedCampusIds = (
                     scope.campus_ids || []
                 ).map(id => String(id));
+                this.syncMultiSelect(this.selectedCampusIds);
             },
 
             resetForm() {
                 this.selectedUniversityId = '';
                 this.selectedCampusIds = [];
                 this.availableCampuses = [];
+                this.syncMultiSelect([]);
+            },
+
+            syncMultiSelect(selected) {
+                this.$nextTick(() => {
+                    window.dispatchEvent(new CustomEvent('multi-select:update', {
+                        detail: {
+                            name: 'campus_ids',
+                            id: 'scope-campus-selector',
+                            options: this.availableCampuses,
+                            selected: selected.map(id => String(id)),
+                        },
+                    }));
+                });
             },
         };
     }
