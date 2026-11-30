@@ -21,7 +21,6 @@ use App\Http\Controllers\Admin\CounsellorBookingController;
 use App\Http\Controllers\Admin\DestinationController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\StudentController;
-use App\Http\Controllers\Employee\EmployeeProfileController;
 use App\Http\Controllers\Frontend\ContactController;
 use App\Http\Controllers\HR\BranchController;
 use App\Http\Controllers\HR\DepartmentController;
@@ -83,20 +82,13 @@ Route::prefix('{role}')
         Route::resource('courses', CourseController::class);
         Route::resource('contacts', ContactController::class);
         Route::resource('subscribers', SubscriberController::class);
-        Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
-        Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
         Route::resource('university-intakes', UniversityIntakeController::class);
         Route::resource('course-intakes', CourseIntakeController::class);
         Route::resource('scholarships', ScholarshipController::class);
-        Route::resource('counsellors', CounsellorController::class);
 
         Route::get('event-leads', [LeadsController::class, 'eventLeads'])->name('event-leads.index');
         Route::get('event-leads/{eventLead}', [LeadsController::class, 'show'])->name('event-leads.show');
         Route::delete('/event-leads/{eventLead}', [LeadsController::class, 'destroy'])->name('event-leads.destroy');
-
-        Route::get('/account-settings', [CounsellorController::class, 'accountSetting'])->name('account.settings');
-
-        Route::put('/account-settings', [CounsellorController::class, 'updateAccountSetting'])->name('account.settings.update');
 
         //booking session
         Route::get('booking-sessions', [CounsellorBookingController::class, 'index'])->name('booking-sessions.index');
