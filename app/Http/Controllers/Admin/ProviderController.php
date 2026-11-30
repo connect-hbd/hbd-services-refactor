@@ -9,10 +9,10 @@ use App\Models\City;
 use App\Models\Country;
 use App\Models\Provider;
 use App\Models\University;
-use App\Models\UniversityCampus;
 use App\Repositories\Interfaces\ProviderRepositoryInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ProviderController extends Controller
@@ -74,19 +74,58 @@ class ProviderController extends Controller
     /**
      * Display provider details.
      */
-    public function show(Request $request, string $role, Provider $provider)
-    {
-        abort_unless($request->user()->can('provider.view'), 403);
+public function show(Request $request, string $role, Provider $provider)
+{
+    abort_unless($request->user()->can('provider.view'), 403);
 
-        $provider->load('user');
+    // Load provider and assigned campus relationships.
+    $provider->load([
+        'user',
+        'campuses.university',
+        'campuses.campus',
+    ]);
 
-        $universities = University::query()->select('id', 'name')->orderBy('name')->get();
-
-
-        return view('backend.pages.providers.show', [
-            'provider' => $provider,
-            'universities' => $universities,          
+    // Get all universities with their campuses.
+    $universities = University::query()
+        ->with([
+            'campuses' => function ($query) {
+                $query->select(
+                    'id',
+                    'university_id',
+                    'name'
+                )->orderBy('name');
+            },
+        ])
+        ->orderBy('name')
+        ->get([
+            'id',
+            'name',
         ]);
+
+    // Group assigned campus scopes by university.
+    $assignedCampuses = $provider->campuses
+        ->groupBy('university_id');
+
+    return view('backend.pages.providers.show', [
+        'provider' => $provider,
+        'universities' => $universities,
+        'assignedCampuses' => $assignedCampuses,
+    ]);
+}
+
+    /** Replace a provider's university campus assignments. */
+    public function addNewScope(Request $request, string $role, Provider $provider): RedirectResponse
+    {
+        abort_unless($request->user()->can('provider.edit'), 403);
+
+        $validated = $request->validate([
+            'campus_ids' => ['sometimes', 'array'],
+            'campus_ids.*' => ['required', 'uuid', 'distinct', Rule::exists('university_campuses', 'id')],
+        ]);
+
+        $provider->campuses()->sync($validated['campus_ids'] ?? []);
+
+        return back()->with('success', 'University and campus assignments saved successfully.');
     }
 
     /**
@@ -146,6 +185,4 @@ class ProviderController extends Controller
             ])
             ->with('success', 'Provider deleted successfully.');
     }
-
-   
 }

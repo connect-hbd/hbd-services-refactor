@@ -143,7 +143,7 @@
                         </thead>
 
                         <tbody class="divide-y divide-neutral-100 dark:divide-neutral-800">
-                            @forelse($courseScopes as $scopeGroup)
+                            @forelse($assignedCampuses as $scopeGroup)
                                 @php
                                     $firstScope = $scopeGroup->first();
 
@@ -241,9 +241,9 @@
                     <span class="text-xs text-neutral-500 dark:text-neutral-400">
                         Showing
                         <span class="font-medium text-neutral-700 dark:text-neutral-300">
-                            {{ $courseScopes->count() }}
+                            {{ $assignedCampuses->count() }}
                         </span>
-                        {{ \Illuminate\Support\Str::plural('scope permission', $courseScopes->count()) }}
+                        {{ \Illuminate\Support\Str::plural('scope permission', $assignedCampuses->count()) }}
                     </span>
 
                     <span class="inline-flex items-center gap-1.5 text-[11px] text-neutral-400">

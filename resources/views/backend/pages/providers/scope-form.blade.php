@@ -1,3 +1,4 @@
+
 @php
     $universityPayload = ($universities ?? collect())
         ->map(function ($u) {
@@ -18,148 +19,200 @@
         ->values()
         ->all();
 
-    $initialScopes = old('scopes', []);
+    $oldUniversityId = (string) old('university_id', '');
+
+    $oldCampusIds = collect(old('campus_ids', []))
+        ->map(fn ($id) => (string) $id)
+        ->values()
+        ->all();
 @endphp
 
-<div x-data="universityCampusScope()" x-init="init()" class="space-y-6">
+<div
+    x-data="universityCampusScope(
+        @js($universityPayload),
+        @js($oldUniversityId),
+        @js($oldCampusIds)
+    )"
+    x-init="init()"
+    @university-scope:edit.window="loadScope($event.detail)"
+    @university-scope:reset.window="resetForm()"
+    class="space-y-6"
+>
     <div class="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-end">
 
         {{-- University Dropdown --}}
         <div class="md:col-span-5">
+
             <label class="mb-1.5 block text-xs font-medium text-neutral-700 dark:text-neutral-300">
                 University <span class="text-red-500">*</span>
             </label>
 
-            <select x-model="selectedUniversityId" @change="onUniversityChange()"
+            <select
+                name="university_id"
+                x-model="selectedUniversityId"
+                @change="onUniversityChange()"
+                required
                 class="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm
                        outline-none transition
                        focus:border-[#1968b2] focus:ring-2 focus:ring-[#1968b2]/20
                        dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
-                :class="selectedUniversityId ? 'text-neutral-900 dark:text-white' : 'text-neutral-400 dark:text-neutral-500'">
-                <option value="" class="text-neutral-400">Select University...</option>
+                :class="selectedUniversityId
+                    ? 'text-neutral-900 dark:text-white'
+                    : 'text-neutral-400 dark:text-neutral-500'"
+            >
+                <option value="" class="text-neutral-400">
+                    Select University...
+                </option>
+
                 <template x-for="uni in universities" :key="uni.id">
-                    <option :value="uni.id" x-text="uni.name" class="text-neutral-900 dark:text-white"></option>
+                    <option
+                        :value="uni.id"
+                        x-text="uni.name"
+                        class="text-neutral-900 dark:text-white"
+                    ></option>
                 </template>
             </select>
+
+            @error('university_id')
+                <p class="mt-1 text-xs text-red-500">{{ $message }}</p>
+            @enderror
+
         </div>
 
-        {{-- Campus Multi-Select --}}
-        <div class="md:col-span-7">
-            <label class="mb-1.5 block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                Campuses <span class="text-red-500">*</span>
-            </label>
+      {{-- Campus Multi-Select --}}
+<div class="md:col-span-7">
 
-            <div class="relative">
-                {{-- Disabled Overlay when no university is chosen --}}
-                <div x-show="!selectedUniversityId"
-                    class="flex h-[42px] w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-400 dark:border-neutral-800 dark:bg-neutral-950/50">
-                    Select a university first...
-                </div>
+    <label class="mb-1.5 block text-xs font-medium text-neutral-700 dark:text-neutral-300">
+        Campuses <span class="text-red-500">*</span>
+    </label>
 
-                {{-- Active Multi-Select --}}
-                <div x-show="selectedUniversityId" x-cloak>
-                    <x-form.multi-select id="scope-campus-selector" name="_temp_campus_ids[]" label=""
-                        placeholder="Select Campuses..." :options="[]" :selected="[]" />
-                </div>
-            </div>
+    <div class="relative">
+
+        {{-- Disabled Placeholder --}}
+        <div
+            x-show="!selectedUniversityId"
+            class="flex h-[42px] w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-400 dark:border-neutral-800 dark:bg-neutral-950/50"
+        >
+            Select a university first...
+        </div>
+
+        {{-- Existing Multi Select Component --}}
+        <div x-show="selectedUniversityId" x-cloak>
+
+            <x-form.multi-select
+                name="campus_ids[]"
+                label="Select Campuses"
+                :options="[]"
+                :selected="old('campus_ids', [])"
+                placeholder="Select campuses..."
+                x-bind:options="availableCampuses"
+                x-bind:selected="selectedCampusIds"
+            />
+
         </div>
 
     </div>
 
-    {{-- Empty Campus Warning --}}
-    <div x-show="selectedUniversityId && availableCampuses.length === 0" x-transition x-cloak
-        class="mt-3 flex items-center gap-2 rounded-lg border border-dashed border-amber-300 bg-amber-50/60 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-        <iconify-icon icon="lucide:alert-circle" class="shrink-0 text-sm"></iconify-icon>
-        <span>No campuses are registered under this university.</span>
-    </div>
+    @error('campus_ids')
+        <p class="mt-1 text-xs text-red-500">{{ $message }}</p>
+    @enderror
 
-    {{-- Validation Errors --}}
-    @error('scopes')
-        <p class="mt-2 text-xs text-red-600">{{ $message }}</p>
+    @error('campus_ids.*')
+        <p class="mt-1 text-xs text-red-500">{{ $message }}</p>
     @enderror
-    @error('scopes.*')
-        <p class="mt-2 text-xs text-red-600">{{ $message }}</p>
-    @enderror
+
 </div>
 
-@push('scripts')
-<script>
-    function universityCampusScope() {
-        return {
-            universities: @json($universityPayload),
-            addedScopes: @json($initialScopes),
+    </div>
+</div>
 
-            selectedUniversityId: '',
-            selectedCampusIds: [],
+<script>
+    function universityCampusScope(
+        universities = [],
+        oldUniversityId = '',
+        oldCampusIds = []
+    ) {
+        return {
+            universities: Array.isArray(universities)
+                ? universities
+                : [],
+
+            selectedUniversityId: String(oldUniversityId || ''),
+
             availableCampuses: [],
 
+            selectedCampusIds: Array.isArray(oldCampusIds)
+                ? oldCampusIds.map(id => String(id))
+                : [],
+
             init() {
-                this.hydrateInitialScopes();
-
-                window.addEventListener('multi-select:change', (event) => {
-                    if (event.detail?.id === 'scope-campus-selector') {
-                        this.selectedCampusIds = (event.detail.selected || []).map(String);
-                    }
-                });
-
-                window.addEventListener('university-scope:load', (event) => {
-                    this.addedScopes = event.detail?.scopes || [];
-                    this.hydrateInitialScopes();
-                });
-            },
-
-            hydrateInitialScopes() {
-                if (!Array.isArray(this.addedScopes) || this.addedScopes.length === 0) {
-                    this.selectedUniversityId = '';
-                    this.selectedCampusIds = [];
-                    this.availableCampuses = [];
-                    this.syncMultiSelect([], []);
-                    return;
-                }
-
-                const firstScope = this.addedScopes[0];
-                const uniId = firstScope?.university_id ? String(firstScope.university_id) : '';
-                const exists = this.universities.some(u => String(u.id) === uniId);
-
-                this.selectedUniversityId = exists ? uniId : '';
-                this.onUniversityChange();
+                this.syncCampuses();
             },
 
             onUniversityChange() {
+                // Clear previous campus selections.
                 this.selectedCampusIds = [];
 
-                if (!this.selectedUniversityId) {
-                    this.availableCampuses = [];
-                    this.syncMultiSelect([], []);
-                    return;
-                }
-
-                const uni = this.universities.find(u => String(u.id) === String(this.selectedUniversityId));
-                this.availableCampuses = uni ? uni.campuses : [];
-
-                const existing = (this.addedScopes || []).find(
-                    s => String(s.university_id) === String(this.selectedUniversityId)
-                );
-                const preselectedIds = existing && Array.isArray(existing.campuses)
-                    ? existing.campuses.map(c => String(typeof c === 'object' ? c.id : c))
-                    : [];
-
-                this.selectedCampusIds = preselectedIds;
-                this.syncMultiSelect(this.availableCampuses, preselectedIds);
+                // Load campuses belonging to selected university.
+                this.syncCampuses();
             },
 
-            syncMultiSelect(options, selected) {
-                this.$nextTick(() => {
-                    window.dispatchEvent(new CustomEvent('multi-select:sync', {
-                        detail: {
-                            id: 'scope-campus-selector',
-                            options: options,
-                            selected: selected,
-                        }
-                    }));
-                });
+            syncCampuses() {
+                const university = this.universities.find(
+                    uni => String(uni.id) === String(this.selectedUniversityId)
+                );
+
+                this.availableCampuses =
+                    university && Array.isArray(university.campuses)
+                        ? university.campuses
+                        : [];
+
+                // Remove campus IDs that don't belong to this university.
+                const validIds = this.availableCampuses.map(
+                    campus => String(campus.id)
+                );
+
+                this.selectedCampusIds = this.selectedCampusIds.filter(
+                    id => validIds.includes(String(id))
+                );
+            },
+
+            updateSelectedCampuses(event) {
+                this.selectedCampusIds = Array.from(
+                    event.target.selectedOptions,
+                    option => String(option.value)
+                );
+            },
+
+            loadScope(scope) {
+                // Restore university.
+                this.selectedUniversityId = String(
+                    scope.university_id || ''
+                );
+
+                // Load corresponding campuses.
+                this.availableCampuses = [];
+
+                const university = this.universities.find(
+                    uni => String(uni.id) === this.selectedUniversityId
+                );
+
+                this.availableCampuses =
+                    university && Array.isArray(university.campuses)
+                        ? university.campuses
+                        : [];
+
+                // Restore previously selected campus IDs.
+                this.selectedCampusIds = (
+                    scope.campus_ids || []
+                ).map(id => String(id));
+            },
+
+            resetForm() {
+                this.selectedUniversityId = '';
+                this.selectedCampusIds = [];
+                this.availableCampuses = [];
             },
         };
     }
 </script>
-@endpush
