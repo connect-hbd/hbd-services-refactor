@@ -52,98 +52,109 @@ Route::prefix('{role}')
     ->where(['role' => '[a-z0-9-]+'])
     ->middleware(['auth', 'active.user', 'role.prefix'])
     ->group(function () {
+
+    //dashboard
         Route::get('/dashboard', function () {
             return view('backend.pages.dashboard.index', [
                 'title' => 'Dashboard',
             ]);
         })->middleware('permission:dashboard.view')->name('dashboard');
 
-        Route::resource('seo', SeoController::class)
-            ->middleware('permission:seo.manage');
+        //SEO
+        Route::resource('seo', SeoController::class)->middleware('permission:seo.manage');
 
-        Route::resource('blogs', BlogController::class)
-            ->middleware('permission:blog.manage');
+        //blogs
+        Route::resource('blogs', BlogController::class)->middleware('permission:blog.manage');
+        
+        //events
+        Route::resource('events', EventController::class)->middleware('permission:event.manage');
+        Route::get('event-leads', [LeadsController::class, 'eventLeads'])->name('event-leads.index');
+        Route::get('event-leads/{eventLead}', [LeadsController::class, 'show'])->name('event-leads.show');
+        Route::delete('/event-leads/{eventLead}', [LeadsController::class, 'destroy'])->name('event-leads.destroy');
 
-        Route::resource('events', EventController::class)
-            ->middleware('permission:event.manage');
-
+        //users
+        Route::resource('users', UserController::class);
         Route::resource('roles-permissions', RolePermissionController::class);
+       
         //Destinations
         Route::get('destinations', [DestinationController::class, 'index'])->name('destinations.index');
         Route::get('destinations/{country}', [DestinationController::class, 'universityList'])->name('destination.universities');
 
-        Route::resource('users', UserController::class);
+       //universities & campuses
         Route::resource('universities', UniversityController::class);
-        Route::get('campuses/cities', [CampusController::class, 'cities'])
-            ->name('campuses.cities');
+        Route::get('campuses/cities', [CampusController::class, 'cities'])->name('campuses.cities');
         Route::resource('campuses', CampusController::class);
 
+        //courses
         Route::resource('course-categories', CourseCategoryController::class);
         Route::resource('courses', CourseController::class);
-        Route::resource('contacts', ContactController::class);
-        Route::resource('subscribers', SubscriberController::class);
+
+        //intakes & scholarships
         Route::resource('university-intakes', UniversityIntakeController::class);
         Route::resource('course-intakes', CourseIntakeController::class);
         Route::resource('scholarships', ScholarshipController::class);
 
-        Route::get('event-leads', [LeadsController::class, 'eventLeads'])->name('event-leads.index');
-        Route::get('event-leads/{eventLead}', [LeadsController::class, 'show'])->name('event-leads.show');
-        Route::delete('/event-leads/{eventLead}', [LeadsController::class, 'destroy'])->name('event-leads.destroy');
+        //contacts
+        Route::resource('contacts', ContactController::class);
+        Route::resource('subscribers', SubscriberController::class);       
 
         //booking session
         Route::get('booking-sessions', [CounsellorBookingController::class, 'index'])->name('booking-sessions.index');
         Route::get('booking-sessions/{bookingId}', [CounsellorBookingController::class, 'show'])->name('booking-sessions.show');
         Route::delete('booking-sessions/{bookingId}', [CounsellorBookingController::class, 'destroy'])->name('booking-sessions.destroy');
         Route::put('booking-sessions/{bookingId}', [CounsellorBookingController::class, 'update'])->name('booking-sessions.update');
+       
+        //students or leads
         Route::get('students', [StudentController::class, 'index'])->name('students.index');
         Route::get('students/create', [StudentController::class, 'create'])->name('students.create');
         Route::get('students/add', [StudentController::class, 'addStudent'])->name('students.add');
         Route::get('students/bulk-import', [StudentController::class, 'bulkImport'])->name('students.import');
         Route::get('students/{student}', [StudentController::class, 'show'])->name('students.show');
 
-        //Providers
+        //agent or providers
         Route::resource('providers', ProviderController::class);
-
         Route::post('/providers/{provider}/scopes', [ProviderController::class, 'addNewScope'])->name('providers.scopes.store');
         Route::put('/providers/{provider}/scopes/{scope}', [ProviderController::class, 'editScope'])->name('providers.scopes.update');
         Route::delete('/providers/{provider}/scopes/{scope}', [ProviderController::class, 'deleteScope'])->name('providers.scopes.delete');
 
-        // HR Route
+        // HR catelogs
         Route::resource('branches', BranchController::class);
         Route::resource('departments', DepartmentController::class);
         Route::resource('designations', DesignationController::class);
         Route::resource('teams', TeamController::class);             
         Route::resource('employees', EmployeeController::class);
 
-        // Employee profile section endpoints (partial updates)
+        // employee profile
         Route::prefix('employees/{employee}')->group(function () {
-            // Update Personal / Basic Information
+
+            // personal / basic information
             Route::put('/basic-information', [EmployeeController::class, 'updateInformation'])->name('update.basic-information');
 
-            // Update Employee Information (bio, experience, languages, ...)
+            // employee information
             Route::put('/employee-profile', [EmployeeController::class, 'updateEmployeeProfile'])->name('update.employee-profile');
 
-            // Update Address & Location
+            // address & location
             Route::put('/address', [EmployeeController::class, 'updateAddress'])->name('update.address');
 
-            // Update Employment Status
+            // employment status
             Route::put('/employment-status', [EmployeeController::class, 'updateEmploymentStatus'])->name('update.employment-status');
 
-            // Update Employment Details
+            // employment details
             Route::put('/employment', [EmployeeController::class, 'updateEmployment'])->name('update.employment');
 
-            // Update Salary Details
+            // salary
             Route::put('/salary', [EmployeeController::class, 'updateSalary'])->name('update.salary');
 
-            // Update Bank Accounts
+            // bank accounts
             Route::put('/bank', [EmployeeController::class, 'updateBank'])->name('update.bank');
 
-            // Update / Upload Documents
+            // documents
             Route::put('/documents', [EmployeeController::class, 'updateDocuments'])->name('update.documents');
         });
 
         Route::get('/employee/profile', [EmployeeController::class, 'employeeProfile'])->name('employee.profile');
 
+        //holidays & leaves
         Route::patch('holidays/{holiday}/toggle', [HolidayController::class,'toggle'])->name('holidays.toggle');
         Route::resource('holidays', HolidayController::class);
         Route::resource('leave-types', LeaveTypeController::class);
@@ -153,6 +164,7 @@ Route::prefix('{role}')
         //     ->middleware('permission:setting.view')
         //     ->name('setting');
 
+        //company settings
          Route::get('setting', [SettingController::class, 'index'])->name('setting');
          Route::get('setting/update', [SettingController::class, 'update'])->name('setting-update');
     });

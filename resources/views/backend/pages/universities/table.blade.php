@@ -87,11 +87,11 @@
                         <th class="px-5 py-4 text-xs font-medium text-neutral-500 uppercase tracking-wider">Id</th>
                         <th class="px-5 py-4 text-xs font-medium text-neutral-500 uppercase tracking-wider">Logo</th>
                         <th class="px-5 py-4 text-xs font-medium text-neutral-500 uppercase tracking-wider">Name</th>
-                        <th class="px-5 py-4 text-xs font-medium text-neutral-500 uppercase tracking-wider">Short Name
-                        </th>
+                        <th class="px-5 py-4 text-xs font-medium text-neutral-500 uppercase tracking-wider">Short Name </th>
                         <th class="px-5 py-4 text-xs font-medium text-neutral-500 uppercase tracking-wider">Course</th>
                         <th class="px-5 py-4 text-xs font-medium text-neutral-500 uppercase tracking-wider">Campus</th>
                         <th class="px-5 py-4 text-xs font-medium text-neutral-500 uppercase tracking-wider">Intakes</th>
+                        <th class="px-5 py-4 text-xs font-medium text-neutral-500 uppercase tracking-wider">Agents</th>
                         <th class="px-5 py-4 text-xs font-medium text-neutral-500 uppercase tracking-wider">Status</th>
                         <th class="px-5 py-4 text-xs font-medium text-neutral-500 uppercase tracking-wider text-right">
                             Action</th>
@@ -148,8 +148,8 @@
                             </td>
                             <td class="px-5 py-4 text-sm text-neutral-500 dark:text-neutral-400" x-text="row.campuses">
                             </td>
-                            <td class="px-5 py-4 text-sm text-neutral-500 dark:text-neutral-400" x-text="row.intakes">
-                            </td>
+                            <td class="px-5 py-4 text-sm text-neutral-500 dark:text-neutral-400" x-text="row.intakes"></td>
+                            <td class="px-5 py-4 text-sm text-neutral-500 dark:text-neutral-400">Mannan</td>
 
                             <td class="px-5 py-4 text-sm">
                                 <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-medium"

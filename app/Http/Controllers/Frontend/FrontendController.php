@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
-use App\Models\Counsellor;
 use App\Models\Country;
 use App\Models\Event;
 use Illuminate\Support\Facades\File;
@@ -32,16 +31,9 @@ class FrontendController extends Controller
         return isset($destination['id'], $destination['name'], $destination['slug']);
     });
 
-    $counsellors = Counsellor::query()
-        ->with('user')
-        ->where('is_active', true)
-        ->latest()
-        ->paginate(12);
-
     return view('frontend.pages.home.home', compact(
         'events',
-        'destinations',
-        'counsellors'
+        'destinations'
     ));
 }
 
@@ -247,9 +239,5 @@ public function appointmentStore(Request $request)
     }
 }
 
-//  public function checkIn()
-//     {
-//         return view('backend.pages.auth.check-in');
-//     }
 
 }
