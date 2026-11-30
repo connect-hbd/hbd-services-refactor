@@ -131,7 +131,7 @@
                                 :class="category === @js($category['value'])
                                     ? 'border-brand-500 bg-brand-500 text-white shadow-sm'
                                     : 'border-brand-100 bg-white text-brand-700 hover:border-brand-200 hover:bg-brand-25'"
-                                class="shrink-0 rounded-xl border px-4 py-2.5 text-sm font-semibold transition"
+                                class="shrink-0 rounded-xl border px-4 py-2 text-[13px] font-semibold transition"
                             >
                                 {{ $category['label'] }}
                             </button>
@@ -149,12 +149,12 @@
                         
                         <button type="button" @click="status = ''; resetLimit()"
                                 :class="status === '' ? 'bg-white text-brand-700 shadow-sm' : 'text-brand-700 hover:text-brand-950'"
-                                class="flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition sm:flex-none">
+                                class="flex-1 rounded-lg px-4 py-2 text-[13px] font-semibold transition sm:flex-none">
                            Ongoing
                         </button>
                         <button type="button" @click="status = 'upcoming'; resetLimit()"
                                 :class="status === 'upcoming' ? 'bg-white text-brand-600 shadow-sm' : 'text-brand-700 hover:text-brand-950'"
-                                class="flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition sm:flex-none">
+                                class="flex-1 rounded-lg px-4 py-2 text-[13px] font-semibold transition sm:flex-none">
                             Upcoming
                         </button>
                     </div>

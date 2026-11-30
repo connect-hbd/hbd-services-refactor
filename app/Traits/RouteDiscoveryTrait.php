@@ -11,9 +11,15 @@ trait RouteDiscoveryTrait
      */
     private array $excludedRoutes = [
         'admin.*',
+        'student.*',
         'sanctum.*',
         'ignition.*',
         'login',
+        'check-in',
+        'signup',
+        'privacy-policy',
+        'terms-conditions',
+        'signup',
         'login.submit',
         'logout',
         'register',

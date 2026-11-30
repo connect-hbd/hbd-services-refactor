@@ -24,7 +24,7 @@ public static function getSettingItems()
      return [
         [
                 'icon' => 'setting',
-                'name' => 'Company Settings',
+                'name' => 'Settings',
                 'route' => 'role.setting',
                 'permission' => 'setting.view',
             ]
@@ -42,12 +42,7 @@ public static function getSettingItems()
                         'name' => 'SEOs',
                         'route' => 'role.seo.index',
                         'permission' => 'seo.list',
-                    ],
-                    [
-                        'name' => 'Blogs',
-                        'route' => 'role.blogs.index',
-                        'permission' => 'blog.list',
-                    ],
+                    ],                    
                     
                 ],
             ],            
@@ -117,6 +112,16 @@ public static function getSettingItems()
                         'route' => 'role.events.index',
                         'permission' => 'event.list',
                     ],
+                    [
+                        'name' => 'Blogs',
+                        'route' => 'role.blogs.index',
+                        'permission' => 'blog.list',
+                    ],
+                    [
+                        'name' => 'SEOs',
+                        'route' => 'role.seo.index',
+                        'permission' => 'seo.list',
+                    ],
 
                     [
                         'name' => 'Expo',
@@ -143,7 +148,7 @@ public static function getSettingItems()
             ],
 
             [
-                'name' => 'Leads',
+                'name' => 'Website Leads',
                 'icon' => 'lead',
                 'subItems' => [
                     [

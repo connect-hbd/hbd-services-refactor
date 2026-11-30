@@ -264,7 +264,8 @@
                          class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-700 shadow-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20">
                          <option value="inactive">Inactive</option>
                          <option value="active">Active</option>
-                         <option value="hot">Hot Lead</option>
+                         <option value="active">Unfit</option>
+                         <option value="active">Hold</option>
                      </select>
                  </div>
 
@@ -275,27 +276,24 @@
                      <select
                          class="w-full rounded-xl border border-brand-300 bg-brand-50/30 px-3.5 py-2.5 text-xs font-medium text-slate-800 shadow-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20">
                          <option value="">Select Stage...</option>
-                         <option value="initial_contact">1. Initial Contact Made</option>
-                         <option value="documents_review">2. Documents Review</option>
-                         <option value="university_shortlist">3. University Shortlisted</option>
-                         <option value="application_ready">4. Application Ready</option>
+                         <option value="file_opening">1. File Opening</option>
+                         <option value="hold">2. Hold</option>
+                         <option value="discontinue">3. Discontinue</option>
+                         <option value="documents_review">4. Documents Review</option>
+                         <option value="university_shortlist">5. University Shortlisted</option>
+                         <option value="application_ready">6. Application Ready</option>
                      </select>
                  </div>
 
                  <!-- Destination -->
-                 <div>
+                 <div class="md:col-span-2">
                      <label class="block text-xs font-semibold text-slate-700 mb-1.5">Destination <span
                              class="text-rose-500">*</span></label>
                      <input type="text" placeholder="e.g. United Kingdom, Canada"
                          class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-700 shadow-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20" />
                  </div>
 
-                 <!-- Preference -->
-                 <div>
-                     <label class="block text-xs font-semibold text-slate-700 mb-1.5">Preference</label>
-                     <input type="text" placeholder="Course or University preference"
-                         class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-700 shadow-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20" />
-                 </div>
+                
 
                  <!-- Intake -->
                  <div>
