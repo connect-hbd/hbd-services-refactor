@@ -7,15 +7,12 @@ use App\Http\Requests\ProviderStoreRequest;
 use App\Http\Requests\ProviderUpdateRequest;
 use App\Models\City;
 use App\Models\Country;
-use App\Models\Course;
 use App\Models\Provider;
-use App\Models\ProviderCourseScope;
 use App\Models\University;
 use App\Models\UniversityCampus;
 use App\Repositories\Interfaces\ProviderRepositoryInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class ProviderController extends Controller
@@ -85,30 +82,10 @@ class ProviderController extends Controller
 
         $universities = University::query()->select('id', 'name')->orderBy('name')->get();
 
-        $courses = Course::query()
-            ->select('id', 'university_id', 'title')
-            ->with(['campuses:id,name,university_id'])
-            ->orderBy('title')
-            ->get();
-
-        // return $courses;
-
-        /* Load course scopes */
-
-        $courseScopes = $provider
-            ->courseScopes()
-            ->with(['university:id,name', 'course:id,title', 'campus:id,name'])
-            ->get()
-            ->groupBy(function ($scope) {
-                return $scope->university_id . '-' . $scope->course_id;
-            })
-            ->values();
 
         return view('backend.pages.providers.show', [
             'provider' => $provider,
-            'universities' => $universities,
-            'courses' => $courses,
-            'courseScopes' => $courseScopes,
+            'universities' => $universities,          
         ]);
     }
 
@@ -170,103 +147,5 @@ class ProviderController extends Controller
             ->with('success', 'Provider deleted successfully.');
     }
 
-    public function scopeLists(Request $request, string $role, Provider $provider)
-    {
-        $provider->addScope($request->scope);
-
-        return redirect()->back();
-    }
-
-    public function addNewScope(Request $request, string $role, Provider $provider): RedirectResponse
-    {
-        abort_unless($request->user()->can('provider.view'), 403);
-
-        $validated = $request->validate([
-            'university_id' => ['required', 'uuid', 'exists:universities,id'],
-
-            'course_id' => ['required', 'uuid', 'exists:courses,id'],
-
-            'campus_ids' => ['required', 'array', 'min:1'],
-
-            'campus_ids.*' => ['required', 'uuid', 'exists:university_campuses,id'],
-        ]);
-
-        $this->assertScopeAssignmentsMatchUniversity($validated);
-
-        DB::transaction(function () use ($validated, $provider) {
-            foreach ($validated['campus_ids'] as $campusId) {
-                ProviderCourseScope::firstOrCreate([
-                    'provider_id' => $provider->id,
-                    'university_id' => $validated['university_id'],
-                    'course_id' => $validated['course_id'],
-                    'campus_id' => $campusId,
-                ]);
-            }
-        });
-
-        return redirect()->back()->with('success', 'Course scope added successfully.');
-    }
-
-    public function editScope(Request $request, string $role, Provider $provider, ProviderCourseScope $scope): RedirectResponse
-    {
-        abort_unless($request->user()->can('provider.view'), 403);
-        /*
-         * Security check:
-         * Make sure this scope belongs to this provider.
-         */
-        abort_unless($scope->provider_id === $provider->id, 404);
-
-        $validated = $request->validate([
-            'university_id' => ['required', 'uuid', 'exists:universities,id'],
-
-            'course_id' => ['required', 'uuid', 'exists:courses,id'],
-
-            'campus_ids' => ['required', 'array', 'min:1'],
-
-            'campus_ids.*' => ['required', 'uuid', 'exists:university_campuses,id'],
-        ]);
-
-        $this->assertScopeAssignmentsMatchUniversity($validated);
-
-        DB::transaction(function () use ($validated, $provider, $scope) {
-            /*
-             * Remove the existing group.
-             */
-            ProviderCourseScope::where('provider_id', $provider->id)->where('university_id', $scope->university_id)->where('course_id', $scope->course_id)->delete();
-
-            /*
-             * Create the new campus assignments.
-             */
-            foreach ($validated['campus_ids'] as $campusId) {
-                ProviderCourseScope::create([
-                    'provider_id' => $provider->id,
-                    'university_id' => $validated['university_id'],
-                    'course_id' => $validated['course_id'],
-                    'campus_id' => $campusId,
-                ]);
-            }
-        });
-
-        return redirect()->back()->with('success', 'Course scope updated successfully.');
-    }
-
-    private function assertScopeAssignmentsMatchUniversity(array $validated): void
-    {
-        abort_unless(Course::whereKey($validated['course_id'])->where('university_id', $validated['university_id'])->exists(), 422, 'The selected course does not belong to the selected university.');
-
-        $campusCount = UniversityCampus::whereIn('id', $validated['campus_ids'])->where('university_id', $validated['university_id'])->distinct()->count('id');
-
-        abort_unless($campusCount === count(array_unique($validated['campus_ids'])), 422, 'All selected campuses must belong to the selected university.');
-    }
-
-    public function deleteScope(Request $request, string $role, Provider $provider, ProviderCourseScope $scope): RedirectResponse
-    {
-        abort_unless($request->user()->can('provider.view'), 403);
-
-        abort_unless($scope->provider_id === $provider->id, 404);
-
-        ProviderCourseScope::where('provider_id', $provider->id)->where('university_id', $scope->university_id)->where('course_id', $scope->course_id)->delete();
-
-        return redirect()->back()->with('success', 'Course scope deleted successfully.');
-    }
+   
 }

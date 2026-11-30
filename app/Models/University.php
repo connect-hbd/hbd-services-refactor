@@ -155,6 +155,7 @@ protected static function makeUniqueSlug(
     return $this->hasMany(UniversityCampus::class, 'university_id');
 }
 
+
 public function courses(): HasMany
 {
     return $this->hasMany(Course::class, 'university_id');

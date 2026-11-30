@@ -52,4 +52,13 @@ class UniversityCampus extends Model
             'course_id'
         )->withTimestamps();
     }
+    public function providers(): BelongsToMany
+{
+    return $this->belongsToMany(
+        Provider::class,
+        'campus_provider',
+        'campus_id',
+        'provider_id'
+    )->withTimestamps();
+}
 }

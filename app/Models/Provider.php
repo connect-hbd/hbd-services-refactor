@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Provider extends Model
 {
@@ -33,6 +34,16 @@ class Provider extends Model
     public function courseScopes(): HasMany
 {
     return $this->hasMany(ProviderCourseScope::class);
+}
+
+public function campuses(): BelongsToMany
+{
+    return $this->belongsToMany(
+        UniversityCampus::class,
+        'campus_provider',
+        'provider_id',
+        'campus_id'
+    )->withTimestamps();
 }
 
 }

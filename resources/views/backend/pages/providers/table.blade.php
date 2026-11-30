@@ -154,9 +154,6 @@
                         <th class="px-5 py-4 text-xs font-medium text-neutral-500 uppercase tracking-wider">
                             Campus
                         </th>
-                        <th class="px-5 py-4 text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                            Subject
-                        </th>
 
                         <th class="px-5 py-4 text-xs font-medium text-neutral-500 uppercase tracking-wider">
                             Status
@@ -326,15 +323,7 @@
                                     :title="row.address" x-text="row.address || 'No address'"></div>
 
                             </td>
-                            <td class="px-5 py-4">
-
-                                <div class="max-w-[220px]
-                                           text-sm text-neutral-600
-                                           dark:text-neutral-400
-                                           truncate"
-                                    :title="row.address" x-text="row.address || 'No address'"></div>
-
-                            </td>
+                         
 
 
                             {{-- Status --}}
