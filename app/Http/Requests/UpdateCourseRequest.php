@@ -12,97 +12,40 @@ class UpdateCourseRequest extends FormRequest
         return true;
     }
 
-    public function rules(): array
+  public function rules(): array
     {
-        return [
-            'university_id' => ['nullable', 'uuid', 'exists:universities,id'],
+        $course = $this->route('course');
 
-            'campus_ids' => ['nullable', 'array'],
+        $courseId = is_object($course)
+            ? $course->getKey()
+            : $course;
 
-            'campus_ids.*' => [
-                'uuid',
-                Rule::exists('university_campuses', 'id')->where('university_id', $this->input('university_id')),
+        return array_merge(parent::rules(), [
+            'code' => [
+                'nullable',
+                'string',
+                'max:255',
+                Rule::unique('courses', 'code')->ignore($courseId),
             ],
-
-            'category_id' => ['nullable', 'integer', 'exists:course_categories,id'],
-
-            'title' => ['required', 'string', 'max:255'],
-            'code' => ['required','string','max:255', Rule::unique('courses', 'code')->ignore($this->course), ],
-
-            'degree_level' => ['required', 'string', 'max:50'],
-
-            'duration_months' => ['required', 'integer', 'min:1', 'max:1200'],
-
-            'tuition_fee' => ['required', 'numeric', 'min:0', 'max:9999999999.99'],
-
-            'currency' => ['required', 'string', 'size:3'],
-
-            'ielts_overall' => ['nullable', 'numeric', 'min:0', 'max:9.0'],
-
-            'toefl_overall' => ['nullable', 'integer', 'min:0', 'max:120'],
-
-            'pte_overall' => ['nullable', 'integer', 'min:0', 'max:90'],
-
-            'gpa_requirement' => ['nullable', 'numeric', 'min:0', 'max:10'],
-
-            'entry_requirements' => ['nullable', 'array'],
-
-            'entry_requirements.*' => ['nullable', 'string', 'max:1000'],
-
-             'outcomes' => ['nullable', 'array'],
-
-            'outcomes.*' => ['nullable', 'string', 'max:1000'],
-
-            'overview' => ['nullable', 'string'],
-
-            'is_featured' => ['nullable', 'boolean'],
-            'is_scholarship_available' => ['nullable', 'boolean'],
-
-            'is_active' => ['nullable', 'boolean'],
-        ];
+        ]);
     }
 
     protected function prepareForValidation(): void
     {
-        $entryRequirements = $this->input('entry_requirements', []);
+        parent::prepareForValidation();
 
-        if (is_string($entryRequirements)) {
-            $decoded = json_decode($entryRequirements, true);
+        // On update, do not force omitted status fields to true/false.
+        // This preserves existing values during partial updates.
+        $data = [];
 
-            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
-                $entryRequirements = $decoded;
-            } else {
-                $entryRequirements = preg_split('/\r\n|\r|\n/', $entryRequirements) ?: [];
+        foreach (['is_featured', 'is_scholarship_available', 'is_active'] as $field) {
+            if ($this->exists($field)) {
+                $data[$field] = $this->boolean($field);
             }
         }
 
-        if (! is_array($entryRequirements)) {
-            $entryRequirements = [];
+        if ($data) {
+            $this->merge($data);
         }
-
-        $entryRequirements = array_values(array_filter(array_map(
-            static fn($requirement) => is_string($requirement) ? trim($requirement) : '',
-            $entryRequirements
-        ), static fn($requirement) => $requirement !== ''));
-
-        $this->merge([
-            'currency' => strtoupper($this->currency ?: 'USD'),
-
-            'entry_requirements' => $entryRequirements,
-
-            'is_featured' => $this->boolean('is_featured'),
-
-            'is_active' => $this->has('is_active') ? $this->boolean('is_active') : true,
-        ]);
-    }
-
-    public function messages(): array
-    {
-        return (new StoreCourseRequest())->messages();
-    }
-
-    public function attributes(): array
-    {
-        return (new StoreCourseRequest())->attributes();
     }
 }

@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -6,74 +7,76 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('courses', function (Blueprint $table) {
+
             $table->uuid('id')->primary();
 
-            // University
+            // Required university
             $table->foreignUuid('university_id')
-                ->nullable()
                 ->constrained('universities')
-                ->cascadeOnDelete();        
+                ->cascadeOnDelete();
 
-            // Course category
-          $table->foreignId('category_id')->nullable();
+            // Optional category
+            $table->foreignId('category_id')
+                ->nullable()
+                ->constrained('course_categories')
+                ->nullOnDelete();
 
-            // Basic information
+            // Required course name
             $table->string('title');
+
+            // Generated automatically by application
             $table->string('slug')->unique();
-            $table->string('code')->unique();
-            
 
-            // Bachelor, Master, PhD, Diploma, etc.
-            $table->string('degree_level', 50);
+            // Optional basic information
+            $table->string('code')->nullable()->unique();
 
-            // Duration
-            $table->unsignedInteger('duration_months');
+            $table->string('degree_level', 50)->nullable();
 
-            // Tuition
-            $table->decimal('tuition_fee', 12, 2);
-            $table->char('currency', 3)->default('USD');
+            // Optional duration
+            $table->unsignedInteger('duration_months')->nullable();
 
-            // Application & scholarship
-            $table->boolean('is_scholarship_available')
-                ->default(false);
+            // Optional tuition
+            $table->decimal('tuition_fee', 12, 2)->nullable();
+
+            $table->char('currency', 3)->nullable()->default('USD');
 
             $table->decimal('application_fee', 10, 2)
+                ->nullable()
                 ->default(0);
 
-            // English language requirements
+            // Scholarship
+            $table->boolean('is_scholarship_available')->default(false);
+
+            // English requirements
             $table->decimal('ielts_overall', 3, 1)->nullable();
+
             $table->unsignedInteger('toefl_overall')->nullable();
+
             $table->unsignedInteger('pte_overall')->nullable();
 
-            // Flexible English requirement text
-            // Example: IELTS 6.5 / PTE 58
             $table->string('english_requirement_text', 255)->nullable();
 
             // Academic requirement
             $table->decimal('gpa_requirement', 4, 2)->nullable();
 
-            // Course overview
+            // Course details
             $table->text('overview')->nullable();
 
             $table->json('entry_requirements')->nullable();
+
             $table->json('outcomes')->nullable();
 
             // Status
-            $table->boolean('is_featured')
-                ->default(false);
+            $table->boolean('is_featured')->default(false);
 
-            $table->boolean('is_active')
-                ->default(true);
+            $table->boolean('is_active')->default(true);
 
             $table->timestamps();
 
-            // Useful indexes
+            // Indexes
             $table->index(['university_id', 'is_active']);
             $table->index(['category_id', 'is_active']);
             $table->index(['degree_level', 'is_active']);
@@ -81,9 +84,6 @@ return new class extends Migration
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('courses');
