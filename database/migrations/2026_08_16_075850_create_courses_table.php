@@ -57,7 +57,7 @@ return new class extends Migration
 
             $table->unsignedInteger('pte_overall')->nullable();
 
-            $table->string('english_requirement_text', 255)->nullable();
+            $table->string('english_requirement_text', 191)->nullable();
 
             // Academic requirement
             $table->decimal('gpa_requirement', 4, 2)->nullable();

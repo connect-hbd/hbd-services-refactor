@@ -235,9 +235,6 @@
 
     }
 }">
-
-
-
         <div class="max-w-6xl mx-auto">
 
             <div class="space-y-8">
@@ -245,26 +242,10 @@
                 <div
                     class="sticky top-19 z-999999 rounded-2xl flex items-center justify-between border border-neutral-100 bg-white px-6 py-4.5 dark:border-neutral-800 dark:bg-neutral-900/50">
 
-                    <div class="flex items-center gap-3">
-
-                        <div
-                            class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-500/10 text-brand-600 dark:bg-brand-500/20 dark:text-brand-400">
-
-                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M12 14l9-5-9-5-9 5 9 5z" />
-
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0112 20.055a11.952 11.952 0 01-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
-                            </svg>
-
-                        </div>
-
-
-                        <div>
+                    <div>
 
                             <h2 class="text-base font-semibold text-neutral-900 dark:text-white">
-                                Primary Course Details
+                                Manage Course
                             </h2>
 
                             <p class="text-xs text-neutral-500 dark:text-neutral-400">
@@ -272,8 +253,6 @@
                             </p>
 
                         </div>
-
-                    </div>
 
                     {{-- Save --}}
 
@@ -294,13 +273,42 @@
                     </div>
 
                 </div>
-
-
                 <div
-                    class=" rounded-2xl border border-neutral-200/80 bg-white shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
-                    <div class="overflow-hidden">
-                        <div class="space-y-6 p-6">
+                    class="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
+                   <div
+                        class="border-b border-neutral-100 bg-neutral-50/50 px-6 py-4.5 dark:border-neutral-800 dark:bg-neutral-900/50">
 
+                       <div class="flex items-center gap-3">
+
+                        <div
+                            class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-500/10 text-brand-600 dark:bg-brand-500/20 dark:text-brand-400">
+
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 14l9-5-9-5-9 5 9 5z" />
+
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0112 20.055a11.952 11.952 0 01-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+                            </svg>
+
+                        </div>
+
+                        <div>
+
+                            <h2 class="text-base font-semibold text-neutral-900 dark:text-white">
+                                Course Basic Details
+                            </h2>
+
+                            <p class="text-xs text-neutral-500 dark:text-neutral-400">
+                                Specify institutional affiliation and basic course credentials.
+                            </p>
+
+                        </div>
+
+                    </div>
+
+                    </div>
+                        <div class="space-y-6 p-6">
 
                             {{-- UNIVERSITY + CAMPUS --}}
 
@@ -347,7 +355,6 @@
 
                                 </div>
 
-
                                 {{--  Campus --}}
 
                                 <div>
@@ -373,7 +380,6 @@
                                 </div>
 
                             </div>
-
 
                             {{-- CATEGORY + DEGREE --}}
 
@@ -459,16 +465,13 @@
 
                             </div>
 
-
-                            {{-- =================================================
-                         TITLE + CODE
-                    ================================================== --}}
+                            {{--  TITLE + CODE --}}
 
                             <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
 
                                 <x-form.input-text name="title" label="Course Title"
                                     value="{{ old('title', $course?->title) }}"
-                                    placeholder="e.g. Master of Computer Science" />
+                                    placeholder="e.g. Master of Computer Science" required />
 
 
                                 <x-form.input-text name="code" label="Course Code"
@@ -476,10 +479,7 @@
 
                             </div>
 
-
-                            {{-- =================================================
-                         DURATION / TUITION / CURRENCY
-                    ================================================== --}}
+                            {{--DURATION / TUITION / CURRENCY--}}
 
                             <div
                                 class="rounded-xl border border-neutral-100 bg-neutral-50/40 p-4.5 dark:border-neutral-800/80 dark:bg-neutral-800/20">
@@ -503,7 +503,6 @@
 
                             </div>
 
-
                             {{-- Overview --}}
 
                             <div>
@@ -515,13 +514,9 @@
                             </div>
 
                         </div>
-                    </div>
 
                 </div>
-
-
                 {{-- ADMISSION REQUIREMENTS --}}
-
                 <div
                     class="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
 
@@ -539,7 +534,6 @@
                                 </svg>
 
                             </div>
-
 
                             <div>
 
@@ -559,7 +553,6 @@
 
 
                     <div class="space-y-6 p-6">
-
 
                         {{-- English Requirements --}}
 
@@ -593,7 +586,6 @@
 
                         <div class="border-t border-neutral-100 dark:border-neutral-800"></div>
 
-
                         {{-- GPA --}}
 
                         <div>
@@ -606,7 +598,6 @@
 
 
                         <div class="border-t border-neutral-100 dark:border-neutral-800"></div>
-
 
                         {{-- Entry Requirements --}}
 
@@ -696,10 +687,7 @@
                     </div>
 
                 </div>
-
-
                 {{-- CAREER OUTCOMES --}}
-
                 <div
                     class="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-xs dark:border-neutral-800 dark:bg-neutral-900">
 
@@ -717,7 +705,6 @@
                                 </svg>
 
                             </div>
-
 
                             <div>
 
@@ -831,7 +818,6 @@
 
                     </div>
 
-
                     <div class="p-6">
 
                         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -860,8 +846,6 @@
                                     class="h-4 w-4 rounded border-neutral-300 text-brand-600 transition focus:ring-brand-500/20 dark:border-neutral-700 dark:bg-neutral-800">
 
                             </label>
-
-
                             {{-- Featured --}}
 
                             <label
@@ -887,8 +871,6 @@
                                     class="h-4 w-4 rounded border-neutral-300 text-brand-600 transition focus:ring-brand-500/20 dark:border-neutral-700 dark:bg-neutral-800">
 
                             </label>
-
-
                             {{-- Scholarship --}}
 
                             <label
