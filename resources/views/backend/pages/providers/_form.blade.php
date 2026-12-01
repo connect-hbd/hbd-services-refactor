@@ -302,7 +302,7 @@
 
                                 <div class="mb-3 flex items-center justify-between">
                                     <span class="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400"
-                                        x-text="'Assignment #' + ({{ $slot }} + 1)"></span>
+                                        x-text="'Assign #' + ({{ $slot }} + 1)"></span>
 
                                     <button type="button" @click="removeRow({{ $slot }})"
                                         x-show="rows.length > 1"
@@ -317,11 +317,13 @@
                                     {{-- University Select --}}
                                     <div class="md:col-span-5">
                                         
-                                            <x-form.searchable-select name="assignment_university_{{ $slot }}"
-                                        :options="$universities->map(fn($university) => ['id' => (string) $university->id, 'name' => $university->name])->values()"
-                                        :selected="rows[{{ $slot }}]?.universityId ?? ''"
-                                        placeholder="Select University"
-                                        x-on:change="onRowUniversityChange({{ $slot }}, $event.target.value)" />
+                                            <x-form.searchable-select
+                                                name="assignment_university_{{ $slot }}"
+                                                :options="$universities->map(fn ($university) => ['key' => (string) $university->id, 'text' => $university->name])->values()->all()"
+                                                placeholder="Select University"
+                                                label="Select University"
+                                                x-model="rows[{{ $slot }}].universityId"
+                                                x-on:change="onRowUniversityChange({{ $slot }}, $event.detail)" />
                                     </div>
 
                                     {{-- Campus Multi-Select --}}
@@ -358,11 +360,6 @@
                             </div>
                             </template>
                         @endfor
-
-                        {{-- Submitted campus_ids[] inputs --}}
-                        <template x-for="campusId in submittedCampusIds" :key="'submitted-campus-' + campusId">
-                            <input type="hidden" name="campus_ids[]" :value="campusId">
-                        </template>
 
                         @error('campus_ids')
                             <p class="text-xs text-red-500">{{ $message }}</p>
@@ -462,22 +459,6 @@
                         return String(city.country_id) === String(this.countryId);
                     });
                 },
-
-                get submittedCampusIds() {
-                    const ids = [];
-
-                    this.rows.forEach((row, index) => {
-                        const rowIds = this.readRowCampusIds(index);
-                        rowIds.forEach((id) => {
-                            if (id && !ids.includes(String(id))) {
-                                ids.push(String(id));
-                            }
-                        });
-                    });
-
-                    return ids;
-                },
-
 
                 /*
                 |--------------------------------------------------------------------------
@@ -671,6 +652,21 @@
                         this.submitting = false;
                         return;
                     }
+
+                    const form = event.currentTarget;
+                    form.querySelectorAll('input[name="campus_ids[]"]').forEach(input => input.remove());
+
+                    const campusIds = [...new Set(
+                        this.rows.flatMap(row => row.campusIds.map(id => String(id))).filter(Boolean)
+                    )];
+
+                    campusIds.forEach(id => {
+                        const input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = 'campus_ids[]';
+                        input.value = id;
+                        form.appendChild(input);
+                    });
 
                     this.submitting = true;
                 },

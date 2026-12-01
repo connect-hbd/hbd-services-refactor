@@ -1,6 +1,6 @@
 <div class="w-full">
     @if ($label ?? false)
-        <label class="block mb-2 text-xs font-bold tracking-wider text-neutral-400 uppercase">
+        <label class="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300">
             {{ $label }}
         </label>
     @endif
@@ -9,7 +9,10 @@
         open: false,
         search: '',
         selected: @js(old($name, $value ?? '')),
-        options: @js($options),
+        options: @js(collect($options)->map(fn ($option) => [
+            'key' => (string) data_get($option, 'key', data_get($option, 'id')),
+            'text' => data_get($option, 'text', data_get($option, 'name')),
+        ])->values()),
     
         get filteredOptions() {
             return this.options.filter(option =>
@@ -24,14 +27,14 @@
     
             return option ? option.text : '{{ $placeholder ?? 'Select Option' }}';
         }
-    }" class="relative" @click.outside="open = false">
+    }" class="relative" x-modelable="selected" @click.outside="open = false" {{ $attributes }}>
 
         {{-- Hidden Input --}}
         <input type="hidden" name="{{ $name }}" x-model="selected">
 
         {{-- Select Button --}}
         <button type="button" @click="open = !open"
-            class="dark:bg-dark-900 shadow-theme-xs w-full rounded-xl border border-neutral-300 bg-transparent px-3.5 py-2.5 pr-10 text-left text-sm dark:border-neutral-700 dark:bg-neutral-900">
+            class="dark:bg-dark-900 shadow-theme-xs w-full rounded-lg border border-neutral-300 bg-transparent px-3.5 py-2.5 pr-10 text-left text-sm dark:border-neutral-700 dark:bg-neutral-900">
             <span x-text="selectedText"
                 :class="selected
                     ?
@@ -55,7 +58,7 @@
             {{-- Search --}}
             <div class="border-b border-neutral-200 p-2 dark:border-neutral-700">
                 <input type="text" x-model="search" @click.stop placeholder="Search your options..."
-                    class="h-10 placeholder:text-neutral-400 w-full rounded-xl border border-neutral-300 bg-transparent px-3 text-sm text-neutral-800 outline-none focus:border-brand-500 dark:border-neutral-700 dark:text-white">
+                    class="h-10 placeholder:text-neutral-400 w-full rounded-lg border border-neutral-300 bg-transparent px-3 text-sm text-neutral-800 outline-none focus:border-brand-500 dark:border-neutral-700 dark:text-white">
             </div>
 
             {{-- Options --}}
@@ -67,6 +70,7 @@
                             selected = option.key;
                             open = false;
                             search = '';
+                            $dispatch('change', selected);
                         "
                         class="block w-full rounded-md px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
                         x-text="option.text"></button>
