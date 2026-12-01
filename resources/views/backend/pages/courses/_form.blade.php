@@ -380,6 +380,19 @@
                                 </div>
 
                             </div>
+                            {{--  TITLE + CODE --}}
+
+                            <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+
+                                <x-form.input-text name="title" label="Course Title"
+                                    value="{{ old('title', $course?->title) }}"
+                                    placeholder="e.g. Master of Computer Science" required />
+
+
+                                <x-form.input-text name="code" label="Course Code"
+                                    value="{{ old('code', $course?->code) }}" placeholder="e.g. CS-501" />
+
+                            </div>
 
                             {{-- CATEGORY + DEGREE --}}
 
@@ -465,19 +478,7 @@
 
                             </div>
 
-                            {{--  TITLE + CODE --}}
-
-                            <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-
-                                <x-form.input-text name="title" label="Course Title"
-                                    value="{{ old('title', $course?->title) }}"
-                                    placeholder="e.g. Master of Computer Science" required />
-
-
-                                <x-form.input-text name="code" label="Course Code"
-                                    value="{{ old('code', $course?->code) }}" placeholder="e.g. CS-501" />
-
-                            </div>
+                            
 
                             {{--DURATION / TUITION / CURRENCY--}}
 

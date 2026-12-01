@@ -24,7 +24,7 @@ class UpdateUniversityRequest extends FormRequest
             'name' => ['sometimes', 'required', 'string', 'max:255'],
 
             'short_name' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'tag' => ['required', Rule::in(['public', 'private'])],
+            'tag' => ['sometimes', 'nullable', Rule::in(['public', 'private'])],
 
 
             // Media

@@ -79,13 +79,47 @@
     formMode: @js($formMode),
 })" class="w-full">
 
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+    <div class="max-w-6xl mx-auto space-y-8">
+        <div
+            class="sticky top-19 z-999999 rounded-2xl flex items-center justify-between border border-neutral-100 bg-white px-6 py-4.5 dark:border-neutral-800 dark:bg-neutral-900/50">
+
+            <div>
+
+                <h2 class="text-base font-semibold text-neutral-900 dark:text-white">
+                    Manage University
+                </h2>
+
+                <p class="text-xs text-neutral-500 dark:text-neutral-400">
+                    Specify institutional affiliation and basic university credentials.
+                </p>
+
+            </div>
+
+            {{-- Save --}}
+
+            <div>
+
+                <button type="submit" :disabled="submitting"
+                    class="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-500 disabled:cursor-not-allowed disabled:opacity-70">
+
+                    <span
+                        x-text="submitting
+                                ? (formMode === 'edit'
+                                    ? 'Updating University...'
+                                    : 'Creating University...')
+                                : (formMode === 'edit'
+                                    ? 'Update University'
+                                    : 'Create University')"></span>
+
+                </button>
+
+            </div>
+
+        </div>
 
 
-        {{-- =========================================================
-            LEFT SIDE
-        ========================================================== --}}
-        <div class="space-y-6 lg:col-span-8">
+        {{-- LEFT SIDE --}}
+        <div class="space-y-6">
 
 
             {{-- =====================================================
@@ -113,7 +147,7 @@
                     <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
 
                         <x-form.input-text name="name" label="University Name" value="{{ $name }}"
-                            placeholder="Enter university name..." />
+                            placeholder="Enter university name..." required />
 
                         <x-form.input-text name="short_name" label="Short Name" value="{{ $shortName }}"
                             placeholder="e.g. MIT, Harvard..." />
@@ -125,7 +159,7 @@
                     <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
 
                         <x-form.input-text name="email" label="Email Address" type="email"
-                            value="{{ $email }}" placeholder="Enter contact email..." />                        
+                            value="{{ $email }}" placeholder="Enter contact email..." />
 
                         <x-form.input-text name="phone" label="Phone Number" value="{{ $phone }}"
                             placeholder="Enter contact phone..." />
@@ -291,7 +325,7 @@
                     <x-form.select-input name="tag" label="University Type" :options="[
                         'public' => 'Public',
                         'private' => 'Private',
-                    ]" :value="old('tag', $university?->tag ?? '')" />
+                    ]" :value="(string) old('tag', $university?->tag ?? '')" />
 
 
                 </div>
@@ -393,253 +427,208 @@
             </div>
 
         </div>
+        <div class="space-y-6">
 
 
-
-        {{-- =========================================================
-            RIGHT SIDE
-        ========================================================== --}}
-        <div class="lg:col-span-4">
-
-            <div class="space-y-6">
-
-
-                {{-- =================================================
+            {{-- =================================================
                     LOGO
                 ================================================== --}}
-                <div
-                    class="rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+            <div class="rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
 
-                    <div class="border-b border-neutral-100 p-5 dark:border-neutral-800">
+                <div class="border-b border-neutral-100 p-5 dark:border-neutral-800">
 
-                        <h2 class="text-lg font-semibold text-neutral-800 dark:text-white">
-                            University Logo
-                        </h2>
+                    <h2 class="text-lg font-semibold text-neutral-800 dark:text-white">
+                        University Logo
+                    </h2>
 
-                        <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-                            {{ $isEdit ? 'Upload a new logo to replace the current logo.' : 'Upload university logo.' }}
-                        </p>
-
-                    </div>
-
-
-                    <div class="p-5">
-                        {{-- KEEP YOUR EXISTING DROPZONE COMPONENT --}}
-                        <x-form.dropzone name="logo" label="{{ $isEdit ? 'Upload New Logo' : 'Upload Logo' }}" />
-
-                        @if ($isEdit && $university->logo)
-                            <div class="mb-4">
-
-                                <p class="mb-2 text-xs font-medium text-neutral-500 dark:text-neutral-400">
-                                    Current Logo
-                                </p>
-
-                                <img src="{{ asset($university->logo) }}" alt="{{ $university->name }}"
-                                    class="h-24 w-24 rounded-xl border border-neutral-200 object-contain dark:border-neutral-700">
-
-                            </div>
-                        @endif
-                        @error('logo')
-                            <p class="mt-2 text-xs text-red-500">
-                                {{ $message }}
-                            </p>
-                        @enderror
-
-                    </div>
+                    <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+                        {{ $isEdit ? 'Upload a new logo to replace the current logo.' : 'Upload university logo.' }}
+                    </p>
 
                 </div>
 
 
+                <div class="p-5">
+                    {{-- KEEP YOUR EXISTING DROPZONE COMPONENT --}}
+                    <x-form.dropzone name="logo" label="{{ $isEdit ? 'Upload New Logo' : 'Upload Logo' }}" />
 
-                {{-- =================================================
-                    BANNER
-                ================================================== --}}
-                <div
-                    class="rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+                    @if ($isEdit && $university->logo)
+                        <div class="mb-4">
 
-                    <div class="border-b border-neutral-100 p-5 dark:border-neutral-800">
-
-                        <h2 class="text-lg font-semibold text-neutral-800 dark:text-white">
-                            University Banner
-                        </h2>
-
-                        <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-                            {{ $isEdit ? 'Upload a new banner to replace the current banner.' : 'Upload university banner.' }}
-                        </p>
-
-                    </div>
-
-
-                    <div class="p-5">
-                        {{-- KEEP YOUR EXISTING DROPZONE COMPONENT --}}
-                        <x-form.dropzone name="banner"
-                            label="{{ $isEdit ? 'Upload New Banner' : 'Upload Banner' }}" />
-                        @if ($isEdit && $university->banner)
-                            <div class="mb-4">
-
-                                <p class="mb-2 text-xs font-medium text-neutral-500 dark:text-neutral-400">
-                                    Current Banner
-                                </p>
-
-                                <img src="{{ asset($university->banner) }}" alt="{{ $university->name }}"
-                                    class="h-32 w-full rounded-xl border border-neutral-200 object-cover dark:border-neutral-700">
-
-                            </div>
-                        @endif
-                        @error('banner')
-                            <p class="mt-2 text-xs text-red-500">
-                                {{ $message }}
+                            <p class="mb-2 text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                                Current Logo
                             </p>
-                        @enderror
 
-                    </div>
-
-                </div>
-
-
-
-                {{-- =================================================
-                    STATUS
-                ================================================== --}}
-                <div
-                    class="rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-
-                    <div class="border-b border-neutral-100 p-5 dark:border-neutral-800">
-
-                        <h2 class="text-lg font-semibold text-neutral-800 dark:text-white">
-                            Status & Ordering
-                        </h2>
-
-                    </div>
-
-
-                    <div class="space-y-5 p-5">
-
-
-                        {{-- Featured --}}
-                        <div class="flex items-center justify-between">
-
-                            <div>
-
-                                <label for="is_featured" class="text-sm font-medium text-neutral-800 dark:text-white">
-                                    Featured University
-                                </label>
-
-                                <p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
-                                    Show this university as featured.
-                                </p>
-
-                            </div>
-
-
-                            <label class="relative inline-flex cursor-pointer items-center">
-
-                                <input type="hidden" name="is_featured" value="0">
-
-                                <input type="checkbox" name="is_featured" id="is_featured" value="1"
-                                    x-model="isFeatured" class="peer sr-only">
-
-                                <div
-                                    class="h-6 w-11 rounded-full bg-neutral-200
-                                    after:absolute after:left-[2px] after:top-[2px]
-                                    after:h-5 after:w-5 after:rounded-full
-                                    after:border after:border-neutral-300 after:bg-white
-                                    after:transition-all
-                                    peer-checked:bg-brand-600
-                                    peer-checked:after:translate-x-full
-                                    peer-checked:after:border-white
-                                    dark:bg-neutral-700">
-                                </div>
-
-                            </label>
+                            <img src="{{ asset($university->logo) }}" alt="{{ $university->name }}"
+                                class="h-24 w-24 rounded-xl border border-neutral-200 object-contain dark:border-neutral-700">
 
                         </div>
-
-
-
-                        {{-- Active --}}
-                        <div class="flex items-center justify-between">
-
-                            <div>
-
-                                <label for="is_active" class="text-sm font-medium text-neutral-800 dark:text-white">
-                                    Active
-                                </label>
-
-                                <p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
-                                    Enable this university.
-                                </p>
-
-                            </div>
-
-
-                            <label class="relative inline-flex cursor-pointer items-center">
-
-                                <input type="hidden" name="is_active" value="0">
-
-                                <input type="checkbox" name="is_active" id="is_active" value="1"
-                                    x-model="isActive" class="peer sr-only">
-
-                                <div
-                                    class="h-6 w-11 rounded-full bg-neutral-200
-                                    after:absolute after:left-[2px] after:top-[2px]
-                                    after:h-5 after:w-5 after:rounded-full
-                                    after:border after:border-neutral-300 after:bg-white
-                                    after:transition-all
-                                    peer-checked:bg-brand-600
-                                    peer-checked:after:translate-x-full
-                                    peer-checked:after:border-white
-                                    dark:bg-neutral-700">
-                                </div>
-
-                            </label>
-
-                        </div>
-
-
-
-                        {{-- Sort Order --}}
-                        <x-form.input-text name="sort_order" label="Sort Order" type="number"
-                            value="{{ $sortOrder }}" placeholder="0" />
-
-                    </div>
-
-                </div>
-
-
-
-                {{-- =================================================
-                    SUBMIT
-                ================================================== --}}
-                <div>
-
-                    <button type="submit" :disabled="submitting"
-                        class="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-500 disabled:cursor-not-allowed disabled:opacity-70">
-
-                        <span
-                            x-text="submitting
-                                ? (formMode === 'edit'
-                                    ? 'Updating University...'
-                                    : 'Creating University...')
-                                : (formMode === 'edit'
-                                    ? 'Update University'
-                                    : 'Create University')"></span>
-
-                    </button>
+                    @endif
+                    @error('logo')
+                        <p class="mt-2 text-xs text-red-500">
+                            {{ $message }}
+                        </p>
+                    @enderror
 
                 </div>
 
             </div>
 
+
+
+            {{-- =================================================
+                    BANNER
+                ================================================== --}}
+            <div class="rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+
+                <div class="border-b border-neutral-100 p-5 dark:border-neutral-800">
+
+                    <h2 class="text-lg font-semibold text-neutral-800 dark:text-white">
+                        University Banner
+                    </h2>
+
+                    <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+                        {{ $isEdit ? 'Upload a new banner to replace the current banner.' : 'Upload university banner.' }}
+                    </p>
+
+                </div>
+
+
+                <div class="p-5">
+                    {{-- KEEP YOUR EXISTING DROPZONE COMPONENT --}}
+                    <x-form.dropzone name="banner" label="{{ $isEdit ? 'Upload New Banner' : 'Upload Banner' }}" />
+                    @if ($isEdit && $university->banner)
+                        <div class="mb-4">
+
+                            <p class="mb-2 text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                                Current Banner
+                            </p>
+
+                            <img src="{{ asset($university->banner) }}" alt="{{ $university->name }}"
+                                class="h-32 w-full rounded-xl border border-neutral-200 object-cover dark:border-neutral-700">
+
+                        </div>
+                    @endif
+                    @error('banner')
+                        <p class="mt-2 text-xs text-red-500">
+                            {{ $message }}
+                        </p>
+                    @enderror
+
+                </div>
+
+            </div>
+
+
+
+            {{-- =================================================
+                    STATUS
+                ================================================== --}}
+            <div class="rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+
+                <div class="border-b border-neutral-100 p-5 dark:border-neutral-800">
+
+                    <h2 class="text-lg font-semibold text-neutral-800 dark:text-white">
+                        Status & Ordering
+                    </h2>
+
+                </div>
+
+
+                <div class="space-y-5 p-5">
+
+
+                    {{-- Featured --}}
+                    <div class="flex items-center justify-between">
+
+                        <div>
+
+                            <label for="is_featured" class="text-sm font-medium text-neutral-800 dark:text-white">
+                                Featured University
+                            </label>
+
+                            <p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+                                Show this university as featured.
+                            </p>
+
+                        </div>
+
+
+                        <label class="relative inline-flex cursor-pointer items-center">
+
+                            <input type="hidden" name="is_featured" value="0">
+
+                            <input type="checkbox" name="is_featured" id="is_featured" value="1"
+                                x-model="isFeatured" class="peer sr-only">
+
+                            <div
+                                class="h-6 w-11 rounded-full bg-neutral-200
+                                    after:absolute after:left-[2px] after:top-[2px]
+                                    after:h-5 after:w-5 after:rounded-full
+                                    after:border after:border-neutral-300 after:bg-white
+                                    after:transition-all
+                                    peer-checked:bg-brand-600
+                                    peer-checked:after:translate-x-full
+                                    peer-checked:after:border-white
+                                    dark:bg-neutral-700">
+                            </div>
+
+                        </label>
+
+                    </div>
+
+
+
+                    {{-- Active --}}
+                    <div class="flex items-center justify-between">
+
+                        <div>
+
+                            <label for="is_active" class="text-sm font-medium text-neutral-800 dark:text-white">
+                                Active
+                            </label>
+
+                            <p class="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+                                Enable this university.
+                            </p>
+
+                        </div>
+
+
+                        <label class="relative inline-flex cursor-pointer items-center">
+
+                            <input type="hidden" name="is_active" value="0">
+
+                            <input type="checkbox" name="is_active" id="is_active" value="1"
+                                x-model="isActive" class="peer sr-only">
+
+                            <div
+                                class="h-6 w-11 rounded-full bg-neutral-200
+                                    after:absolute after:left-[2px] after:top-[2px]
+                                    after:h-5 after:w-5 after:rounded-full
+                                    after:border after:border-neutral-300 after:bg-white
+                                    after:transition-all
+                                    peer-checked:bg-brand-600
+                                    peer-checked:after:translate-x-full
+                                    peer-checked:after:border-white
+                                    dark:bg-neutral-700">
+                            </div>
+
+                        </label>
+
+                    </div>
+
+                    {{-- Sort Order --}}
+                    <x-form.input-text name="sort_order" label="Sort Order" type="number"
+                        value="{{ $sortOrder }}" placeholder="0" />
+
+                </div>
+
+            </div>
         </div>
-
-
     </div>
 
-
-    {{-- ================================================================
-        ALPINE.JS
-    ================================================================= --}}
+    {{-- ALPINE.JS --}}
     <script>
         function universityForm(config) {
 

@@ -2,9 +2,9 @@
     $isEdit = isset($campus) && $campus;
 @endphp
 
-<div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
 
-    <div class="space-y-6 lg:col-span-8">
+
+    <div class="space-y-6">
 
         {{-- Campus Information --}}
         <div class="rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
@@ -21,7 +21,7 @@
                     initialUniversityId: @js(old('university_id', $campus?->university_id)),
                     initialCityId: @js(old('city_id', $campus?->city_id)),
                     citiesUrl: @js(role_route('role.campuses.cities'))
-                })" x-init="init()" class="space-y-5">
+                })" x-init="init()" class="grid grid-cols-1 gap-5 md:grid-cols-2 space-y-5">
 
                     {{-- University --}}
                     <div>
@@ -77,12 +77,13 @@
 
                 </div>
 
-                {{-- Name --}}
+               
+
+                {{--Name/ Email / Phone --}}
+                <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
+                     {{-- Name --}}
                 <x-form.input-text name="name" label="Campus Name" value="{{ old('name', $campus?->name) }}"
                     placeholder="Enter campus name..." />
-
-                {{-- Email / Phone --}}
-                <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
 
                     <x-form.input-text name="email" label="Email" type="email"
                         value="{{ old('email', $campus?->email) }}" placeholder="campus@example.com" />
@@ -114,7 +115,7 @@
                 </h2>
             </div>
 
-            <div class="space-y-5 p-5">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5 items-center p-5">
 
                 {{-- Sort Order --}}
                 <x-form.input-text name="sort_order" label="Sort Order" type="number"
@@ -153,8 +154,6 @@
         </div>
 
     </div>
-
-</div>
 
 <script>
     function campusLocation(config) {

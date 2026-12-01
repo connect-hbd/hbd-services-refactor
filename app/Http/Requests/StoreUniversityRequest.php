@@ -22,7 +22,7 @@ class StoreUniversityRequest extends FormRequest
 
             // Basic information
             'name' => ['required', 'string', 'max:255'],
-            'tag' => ['required', Rule::in(['public', 'private'])],
+            'tag' => ['nullable', Rule::in(['public', 'private'])],
 
             'short_name' => ['nullable', 'string', 'max:255'],
 

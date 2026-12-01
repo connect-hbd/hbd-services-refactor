@@ -25,9 +25,7 @@ return new class extends Migration
             $table->string('name');
             $table->string('slug')->unique();
             $table->string('short_name')->nullable();
-            $table->enum('tag', ['public', 'private'])
-                ->default('public')
-                ->index();
+            $table->enum('tag', ['public', 'private'])->nullable();
 
             // Media
             $table->string('logo')->nullable();
