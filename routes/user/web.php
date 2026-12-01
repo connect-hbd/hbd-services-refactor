@@ -10,6 +10,7 @@ use App\Http\Controllers\Frontend\DestinationController;
 use App\Http\Controllers\Frontend\EventController;
 use App\Http\Controllers\Frontend\FrontendController;
 use App\Http\Controllers\Frontend\EventRegistrationController;
+use App\Http\Controllers\Frontend\InquiryController;
 use App\Http\Controllers\Frontend\ReferralController;
 use App\Http\Controllers\Frontend\ServicesController;
 use App\Http\Controllers\Frontend\UniversityController;
@@ -82,6 +83,10 @@ Route::post('/inquiry-us', [ContactController::class, 'store'])->name('contact.s
 // api form home hero page
 Route::get('/book-appointment', [FrontendController::class, 'bookAppointment'])->name('book-appointment');
 Route::post('/book-appointment', [FrontendController::class, 'appointmentStore'])->name('appointment-store');
+
+//inquiries
+Route::get('/inquiries', [InquiryController::class, 'index'])->name('inquiries.index'); 
+Route::post('/inquiries', [InquiryController::class, 'store'])->name('inquiries.store'); 
 
 // Counsellor meeting book
 // Route::post('/book-meeting', [FrontendController::class, 'appointmentStore'])->name('appointment-store');
