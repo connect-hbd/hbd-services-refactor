@@ -14,19 +14,76 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Illuminate\Http\JsonResponse;
 
 class ProviderController extends Controller
 {
     public function __construct(private readonly ProviderRepositoryInterface $providers) {}
 
-    public function index(Request $request, string $role): View
-    {
-        abort_unless($request->user()->can('provider.list'), 403);
+public function index(Request $request, string $role): View|JsonResponse
+{
+    abort_unless($request->user()->can('provider.list'), 403);
 
-        $providers = $this->providers->paginate(15);
+    $search = trim((string) $request->input('search', ''));
 
-        return view('backend.pages.providers.index', compact('providers'));
+    $providers = Provider::query()
+        ->with(['user', 'campuses.university'])
+        ->when($search !== '', function ($query) use ($search) {
+            $like = '%' . $search . '%';
+
+            $query->where(function ($q) use ($like) {
+                $q->where('short_name', 'like', $like)
+                    ->orWhere('phone', 'like', $like)
+                    ->orWhereHas('user', function ($userQuery) use ($like) {
+                        $userQuery->where('name', 'like', $like)
+                            ->orWhere('email', 'like', $like)
+                            ->orWhere('phone', 'like', $like);
+                    });
+            });
+        })
+        ->latest()
+        ->paginate(15)
+        ->appends($request->query());
+
+    if ($request->ajax() || $request->wantsJson()) {
+        $rows = $providers->getCollection()->map(function ($item) {
+            return [
+                'id' => $item->id,
+                'user_id' => $item->user_id,
+                'short_name' => $item->short_name,
+                'phone' => $item->phone,
+                'state' => $item->state,
+                'universities' => $item->campuses
+                    ->pluck('university.name')
+                    ->filter()
+                    ->unique()
+                    ->implode(', '),
+                'campuses' => $item->campuses->pluck('name')->filter()->implode(', '),
+                'user_name' => $item->user?->name,
+                'email' => $item->user?->email,
+                'user_phone' => $item->user?->phone,
+                'status' => $item->user?->status ?? 'inactive',
+                'created_at' => $item->created_at?->format('d M Y'),
+            ];
+        })->values();
+
+        return response()->json([
+            'rows' => $rows,
+            'pagination' => [
+                'current_page' => $providers->currentPage(),
+                'last_page' => $providers->lastPage(),
+                'per_page' => $providers->perPage(),
+                'total' => $providers->total(),
+                'from' => $providers->firstItem() ?? 0,
+                'to' => $providers->lastItem() ?? 0,
+                'prev_page_url' => $providers->previousPageUrl(),
+                'next_page_url' => $providers->nextPageUrl(),
+            ],
+        ]);
     }
+
+    return view('backend.pages.providers.index', compact('providers'));
+}
 
     public function create(Request $request, string $role): View
     {
@@ -70,7 +127,7 @@ class ProviderController extends Controller
             'formMode' => 'edit',
             'assignedCampusIds' => $provider->campuses
                 ->pluck('id')
-                ->map(fn ($id) => (string) $id)
+                ->map(fn($id) => (string) $id)
                 ->all(),
         ]);
     }
@@ -107,19 +164,19 @@ class ProviderController extends Controller
     private function getFormData(?Provider $provider = null): array
     {
         $countries = Country::query()
-            ->where(fn ($query) => $query->where('is_active', true)
-                ->when($provider, fn ($query) => $query->orWhere('id', $provider->country_id)))
+            ->where(fn($query) => $query->where('is_active', true)
+                ->when($provider, fn($query) => $query->orWhere('id', $provider->country_id)))
             ->orderBy('name')
             ->get(['id', 'name']);
 
         $cities = City::query()
-            ->where(fn ($query) => $query->where('is_active', true)
-                ->when($provider, fn ($query) => $query->orWhere('id', $provider->city_id)))
+            ->where(fn($query) => $query->where('is_active', true)
+                ->when($provider, fn($query) => $query->orWhere('id', $provider->city_id)))
             ->orderBy('name')
             ->get(['id', 'name', 'country_id']);
 
         $universities = University::query()
-            ->with(['campuses' => fn ($query) => $query
+            ->with(['campuses' => fn($query) => $query
                 ->orderBy('name')
                 ->select('id', 'university_id', 'name')])
             ->orderBy('name')
