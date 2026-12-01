@@ -9,10 +9,13 @@
                 'user_id' => $item->user_id,
                 'short_name' => $item->short_name,
                 'phone' => $item->phone,
-                'country' => $item->country,
                 'state' => $item->state,
-                'city' => $item->city,
-                'address' => $item->address,
+                'universities' => $item->campuses
+                    ->pluck('university.name')
+                    ->filter()
+                    ->unique()
+                    ->implode(', '),
+                'campuses' => $item->campuses->pluck('name')->filter()->implode(', '),
 
                 // Nested user data
                 'user_name' => $item->user?->name,
@@ -75,7 +78,7 @@
                 <div class="p-5">
 
                     <div class="text-base font-semibold text-neutral-800 dark:text-white/90">
-                        Delete Address?
+                        Delete Provider?
                     </div>
 
                     <div class="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
@@ -279,48 +282,20 @@
                             </td>
 
 
-                            {{-- Location --}}
+                            {{-- Universities --}}
                             <td class="px-5 py-4">
-
-                                <div class="flex items-start gap-2">
-
-                                    <svg class="w-4 h-4 mt-0.5 text-neutral-400 shrink-0" fill="none"
-                                        viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M12 21s8-7.2 8-12a8 8 0 10-16 0c0 4.8 8 12 8 12z" />
-
-                                        <circle cx="12" cy="9" r="2.5" stroke-width="2" />
-                                    </svg>
-
-                                    <div>
-
-                                        <div
-                                            class="text-sm text-neutral-700
-                                                   dark:text-neutral-300">
-                                            <span x-text="row.city || 'N/A'"></span>
-                                            <span x-show="row.city && row.state">, </span>
-                                            <span x-text="row.state || ''"></span>
-                                        </div>
-
-                                        <div class="text-xs text-neutral-500
-                                                   dark:text-neutral-400"
-                                            x-text="row.country || 'N/A'"></div>
-
-                                    </div>
-
-                                </div>
-
+                                <div class="max-w-[240px] text-sm text-neutral-700 dark:text-neutral-300" x-text="row.universities || 'None assigned'"></div>
                             </td>
 
 
-                            {{-- Address --}}
+                            {{-- Campuses --}}
                             <td class="px-5 py-4">
 
                                 <div class="max-w-[220px]
                                            text-sm text-neutral-600
                                            dark:text-neutral-400
                                            truncate"
-                                    :title="row.address" x-text="row.address || 'No address'"></div>
+                                    :title="row.campuses" x-text="row.campuses || 'None assigned'"></div>
 
                             </td>
                          
@@ -368,19 +343,6 @@
                             <td class="px-5 py-4 text-right">
 
                                 <div class="flex justify-end gap-2">
-
-                                    {{-- view --}}
-                                 <a :href="baseUrl + '/' + row.id"
-                                        class="p-2 text-neutral-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-lg transition-all">
-                                        <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-
-                                            <circle cx="12" cy="12" r="3" stroke-width="2" />
-
-                                        </svg>
-                                    </a>
 
                                     {{-- Edit --}}
                                     <a :href="baseUrl + '/' + row.id + '/edit'"

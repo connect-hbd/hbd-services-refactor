@@ -6,6 +6,7 @@
     'placeholder' => 'Select options...',
     'required' => false,
     'id' => null,
+    'useOld' => true,
 ])
 
 @php
@@ -38,7 +39,7 @@
     open: false,
     search: '',
     options: @js($items),
-    selected: @js((array) old($fieldName, $selected ?? [])),
+    selected: @js((array) ($useOld ? old($fieldName, $selected ?? []) : ($selected ?? []))),
     selectName: @js($fieldName),
     multiSelectId: @js($id ?? $fieldName),
 

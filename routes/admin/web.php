@@ -112,10 +112,7 @@ Route::prefix('{role}')
         Route::get('students/{student}', [StudentController::class, 'show'])->name('students.show');
 
         //agent or providers
-        Route::resource('providers', ProviderController::class);
-        Route::post('/providers/{provider}/scopes', [ProviderController::class, 'addNewScope'])->name('providers.scopes.store');
-        Route::put('/providers/{provider}/scopes/{scope}', [ProviderController::class, 'editScope'])->name('providers.scopes.update');
-        Route::delete('/providers/{provider}/scopes/{scope}', [ProviderController::class, 'deleteScope'])->name('providers.scopes.delete');
+        Route::resource('providers', ProviderController::class)->except(['show']);
 
         // HR catelogs
         Route::resource('branches', BranchController::class);

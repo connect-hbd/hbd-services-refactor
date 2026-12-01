@@ -34,6 +34,17 @@ class ProviderStoreRequest extends FormRequest
             ],
 
             'address' => ['nullable', 'string'],
+            'campus_ids' => [
+                'nullable',
+                'array',
+            ],
+
+            'campus_ids.*' => [
+                'required',
+                'uuid',
+                'distinct',
+                Rule::exists('university_campuses', 'id'),
+            ],
         ];
     }
 }

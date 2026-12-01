@@ -8,13 +8,14 @@ use App\Repositories\Interfaces\ProviderRepositoryInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class ProviderRepository implements ProviderRepositoryInterface
 {
     public function paginate(int $perPage = 15): LengthAwarePaginator
     {
         return Provider::query()
-            ->with('user')
+            ->with(['user', 'campuses.university'])
             ->latest()
             ->paginate($perPage);
     }
@@ -22,7 +23,7 @@ class ProviderRepository implements ProviderRepositoryInterface
     public function findById(int $id): Provider
     {
         return Provider::query()
-            ->with('user')
+            ->with(['user', 'campuses.university'])
             ->findOrFail($id);
     }
 
@@ -31,8 +32,8 @@ class ProviderRepository implements ProviderRepositoryInterface
         return DB::transaction(function () use ($data) {
             $user = User::create([
                 'name' => $data['name'],
-                'email' => $data['email'],
-                'password' => Hash::make($data['password']),
+                'email' => $data['email'] ?? null,
+                'password' => Hash::make(Str::random(64)),
             ]);
 
             return Provider::create([
@@ -53,14 +54,8 @@ class ProviderRepository implements ProviderRepositoryInterface
 
         $provider->user->update([
             'name' => $data['name'],
-            'email' => $data['email'],
+            'email' => $data['email'] ?? null,
         ]);
-
-        if (!empty($data['password'])) {
-            $provider->user->update([
-                'password' => Hash::make($data['password']),
-            ]);
-        }
 
         $provider->update([
             'short_name' => $data['short_name'] ?? null,

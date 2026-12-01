@@ -17,7 +17,7 @@ class ProviderUpdateRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
 
-            'email' => ['required', 'email', 'max:255', 'unique:users,email,' . $this->provider->user_id],
+            'email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->route('provider')?->user_id)],
 
             'short_name' => ['nullable', 'string', 'max:255'],
 
@@ -35,7 +35,8 @@ class ProviderUpdateRequest extends FormRequest
 
             'address' => ['nullable', 'string'],
 
-            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+            'campus_ids' => ['nullable', 'array'],
+            'campus_ids.*' => ['required', 'uuid', 'distinct', Rule::exists('university_campuses', 'id')],
         ];
     }
 }
