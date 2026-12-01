@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\student\Inquiry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -103,4 +104,9 @@ class Event extends Model
     {
         return 'slug';
     }
+
+    public function inquiries()
+{
+    return $this->hasMany(Inquiry::class);
+}
 }

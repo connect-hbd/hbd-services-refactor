@@ -1,16 +1,7 @@
 @extends('backend.layouts.app')
 
 @section('content')
-    <div class="">
-        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-            <div>
-                <h3 class="text-lg font-semibold text-neutral-800 dark:text-white/90">SEO Management</h3>
-                <p class="text-sm text-neutral-500 dark:text-neutral-400">Manage Meta tags, Open Graph, and Schema for all routes.
-                </p>
-            </div>
-        </div>
-
-        <div class="mb-4">
+    <div class="max-w-5xl mx-auto space-y-6">
             @php
                 $headerScripts = old('header_scripts', $seo->header_scripts ?? []);
                 $footerScripts = old('footer_scripts', $seo->footer_scripts ?? []);
@@ -19,23 +10,41 @@
                 $footerScripts = is_array($footerScripts) && count($footerScripts) ? $footerScripts : [''];
             @endphp
 
-            <form action="{{ role_route('role.seo.update', ['seo' => $seo]) }}" method="POST" enctype="multipart/form-data" class="space-y-6">
+            <form action="{{ role_route('role.seo.update', ['seo' => $seo]) }}" method="POST" enctype="multipart/form-data"
+                class="space-y-6">
                 @csrf
                 @method('PUT')
-                <div class="space-y-3">
+                <div
+                    class="sticky top-19 z-999999 rounded-2xl flex items-center justify-between border border-neutral-100 bg-white px-6 py-4.5 dark:border-neutral-800 dark:bg-neutral-900/50">
+                    <div>
+                        <h3 class="text-lg font-semibold text-neutral-800 dark:text-white/90">SEO Management</h3>
+                        <p class="text-sm text-neutral-500 dark:text-neutral-400">Manage Meta tags, Open Graph, and Schema
+                            for all routes.
+                        </p>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="submit"
+                            class="mt-6 inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2">
+                            Save SEO Meta
+                        </button>
+                    </div>
+                </div>
+
+                <div
+                    class="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 p-6 space-y-3">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <x-form.select-input name="path" label="Page Name" :value="$seo->path" :options="$routes" />
                         <x-form.input-text name="meta_title" label="Meta Title" :value="$seo->meta_title ?? ''"
                             placeholder="Enter meta title..." />
                     </div>
 
-                   <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                     <x-form.textarea-input name="meta_description" label="Meta Description" :value="$seo->meta_description ?? ''"
-                        placeholder="Enter a description..." rows="2" />
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <x-form.textarea-input name="meta_description" label="Meta Description" :value="$seo->meta_description ?? ''"
+                            placeholder="Enter a description..." rows="2" />
 
-                    <x-form.textarea-input name="meta_keywords" label="Meta Keywords" :value="$seo->meta_keywords ?? ''"
-                        placeholder="Enter keywords separated by commas..." rows="2" />
-                   </div>
+                        <x-form.textarea-input name="meta_keywords" label="Meta Keywords" :value="$seo->meta_keywords ?? ''"
+                            placeholder="Enter keywords separated by commas..." rows="2" />
+                    </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <x-form.input-text name="robots" label="Robots" :value="$seo->robots ?? ''"
@@ -76,7 +85,7 @@
                             </div>
                         </div>
                     </div>
-                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
                         {{-- Header Scripts --}}
                         <div>
@@ -85,25 +94,25 @@
                                     class="mb-2 block text-sm font-medium text-neutral-700 dark:text-neutral-400">Header
                                     Scripts</label>
                                 @foreach ($headerScripts as $script)
-                                <div class="script-row space-y-3 mb-4">
+                                    <div class="script-row space-y-3 mb-4">
 
-                                    <x-form.textarea-input name="header_scripts[]" label=""
-                                        :value="$script" placeholder="Enter header scripts..." rows="4" />
+                                        <x-form.textarea-input name="header_scripts[]" label="" :value="$script"
+                                            placeholder="Enter header scripts..." rows="4" />
 
-                                    <div class="flex justify-end gap-3">
+                                        <div class="flex justify-end gap-3">
 
-                                        <button type="button"
-                                            class="remove-btn {{ count($headerScripts) === 1 ? 'hidden' : '' }} text-sm bg-red-500 py-1.5 px-4 rounded text-white">
-                                            Remove
-                                        </button>
+                                            <button type="button"
+                                                class="remove-btn {{ count($headerScripts) === 1 ? 'hidden' : '' }} text-sm bg-red-500 py-1.5 px-4 rounded text-white">
+                                                Remove
+                                            </button>
 
-                                        <button type="button"
-                                            class="add-btn {{ $loop->last ? '' : 'hidden' }} text-sm bg-brand-600 py-1.5 px-4 rounded text-white">
-                                            Add New
-                                        </button>
+                                            <button type="button"
+                                                class="add-btn {{ $loop->last ? '' : 'hidden' }} text-sm bg-brand-600 py-1.5 px-4 rounded text-white">
+                                                Add New
+                                            </button>
 
+                                        </div>
                                     </div>
-                                </div>
                                 @endforeach
 
                             </div>
@@ -117,25 +126,25 @@
                                     Scripts</label>
 
                                 @foreach ($footerScripts as $script)
-                                <div class="script-row space-y-3 mb-4">
+                                    <div class="script-row space-y-3 mb-4">
 
-                                    <x-form.textarea-input name="footer_scripts[]" label=""
-                                        :value="$script" placeholder="Enter footer scripts..." rows="4" />
+                                        <x-form.textarea-input name="footer_scripts[]" label="" :value="$script"
+                                            placeholder="Enter footer scripts..." rows="4" />
 
-                                    <div class="flex justify-end gap-3">
+                                        <div class="flex justify-end gap-3">
 
-                                        <button type="button"
-                                            class="remove-btn {{ count($footerScripts) === 1 ? 'hidden' : '' }} text-sm bg-red-500 py-1.5 px-4 rounded text-white">
-                                            Remove
-                                        </button>
+                                            <button type="button"
+                                                class="remove-btn {{ count($footerScripts) === 1 ? 'hidden' : '' }} text-sm bg-red-500 py-1.5 px-4 rounded text-white">
+                                                Remove
+                                            </button>
 
-                                        <button type="button"
-                                            class="add-btn {{ $loop->last ? '' : 'hidden' }} text-sm bg-brand-600 py-1.5 px-4 rounded text-white">
-                                            Add New
-                                        </button>
+                                            <button type="button"
+                                                class="add-btn {{ $loop->last ? '' : 'hidden' }} text-sm bg-brand-600 py-1.5 px-4 rounded text-white">
+                                                Add New
+                                            </button>
 
+                                        </div>
                                     </div>
-                                </div>
                                 @endforeach
 
                             </div>
@@ -143,8 +152,8 @@
 
                     </div>
 
-                    <x-form.textarea-input name="schema_markup" label="Schema Markup" :value="$seo->schema_markup ?? ''" placeholder="Enter schema markup..."
-                        rows="4" />
+                    <x-form.textarea-input name="schema_markup" label="Schema Markup" :value="$seo->schema_markup ?? ''"
+                        placeholder="Enter schema markup..." rows="4" />
                 </div>
                 <div class="flex justify-end">
                     <button type="submit"
@@ -154,7 +163,6 @@
                 </div>
 
             </form>
-        </div>
     </div>
 @endsection
 

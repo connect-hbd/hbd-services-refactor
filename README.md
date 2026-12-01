@@ -16,7 +16,7 @@ npm -v
 ### Step 1: Clone the Repository
 
 ```bash
-git clone https://github.com/mannan608/master-admin-hbd.git
+git clone https://github.com/connect-hbd/hbd-services-refactor.git
 cd project name
 ```
 

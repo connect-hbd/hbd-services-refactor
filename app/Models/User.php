@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 
 use App\Models\hrm\Employee;
+use App\Models\student\Inquiry;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -142,5 +143,8 @@ public static function createEmployee(array $data): self
 
     return $user->load('roles', 'primaryRole');
 }
-
+public function inquiries()
+{
+    return $this->hasMany(Inquiry::class);
+}
 }

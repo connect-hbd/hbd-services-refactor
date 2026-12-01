@@ -8,65 +8,31 @@ use Illuminate\Support\Facades\Route;
 class MenuHelper
 {
 
-public static function getMainItems()
-{
-     return [
-        [
+    public static function getMainItems()
+    {
+        return [
+            [
                 'icon' => 'dashboard',
                 'name' => 'Dashboard',
                 'route' => 'role.dashboard',
                 'permission' => 'dashboard.view',
             ]
-            ];
-}
-public static function getSettingItems()
-{
-     return [
-        [
+        ];
+    }
+    public static function getSettingItems()
+    {
+        return [
+            [
                 'icon' => 'setting',
                 'name' => 'Settings',
                 'route' => 'role.setting',
                 'permission' => 'setting.view',
             ]
-            ];
-}
+        ];
+    }
     public static function getCRMItems()
     {
         return [
-            
-            [
-                'name' => 'CMS Manage',
-                'icon' => 'cms',
-                'subItems' => [
-                    [
-                        'name' => 'SEOs',
-                        'route' => 'role.seo.index',
-                        'permission' => 'seo.list',
-                    ],                    
-                    
-                ],
-            ],            
-            [
-                'name' => 'People',
-                'icon' => 'user-profile',
-                'subItems' => [
-                    [
-                        'name' => 'Counsellors',
-                        'route' => 'role.counsellors.index',
-                        'permission' => 'counsellors.list',
-                    ],
-                    [
-                        'name' => 'Leads',
-                        'route' => 'role.students.index',
-                        'permission' => 'student.list',
-                    ],
-                    [
-                        'name' => 'Agents',
-                        'route' => 'role.providers.index',
-                        'permission' => 'provider.list',
-                    ]
-                ],
-            ],
             [
                 'name' => 'Academic Catalog',
                 'icon' => 'catalog',
@@ -100,6 +66,61 @@ public static function getSettingItems()
                         'name' => 'Scholarships',
                         'route' => 'role.scholarships.index',
                         'permission' => 'scholarships.list',
+                    ],
+                ],
+            ],
+            [
+                'name' => 'Leads Manage',
+                'icon' => 'user-profile',
+                'subItems' => [
+                    [
+                        'name' => 'All Leads',
+                        'route' => 'role.students.index',
+                        'permission' => 'student.list',
+                    ]
+                ],
+            ],
+
+            [
+                'name' => 'Lead Sources',
+                'icon' => 'cms',
+                'subItems' => [
+                    [
+                        'name' => 'Event Leads',
+                        'route' => 'role.event-leads.index',
+                        'permission' => 'event-leads.list',
+                    ],
+                    [
+                        'name' => 'Contact Enquiries',
+                        'route' => 'role.contacts.index',
+                        'permission' => 'contact.list',
+                    ],
+                    [
+                        'name' => 'Counsellor Bookings',
+                        'route' => 'role.booking-sessions.index',
+                        'permission' => 'bookings.list',
+                    ],
+                ],
+            ],
+            [
+                'name' => 'People',
+                'icon' => 'user-profile',
+                'subItems' => [
+
+                    [
+                        'name' => 'Providers/Agents',
+                        'route' => 'role.providers.index',
+                        'permission' => 'provider.list',
+                    ],
+                    [
+                        'name' => 'Referral Agents',
+                        'route' => 'role.providers.index',
+                        'permission' => 'provider.list',
+                    ],
+                    [
+                        'name' => 'Sub Agents',
+                        'route' => 'role.providers.index',
+                        'permission' => 'provider.list',
                     ],
                 ],
             ],
@@ -148,37 +169,13 @@ public static function getSettingItems()
             ],
 
             [
-                'name' => 'Website Leads',
-                'icon' => 'lead',
-                'subItems' => [
-                    [
-                        'name' => 'Event Leads',
-                        'route' => 'role.event-leads.index',
-                        'permission' => 'event-leads.list',
-                    ],
-                    [
-                        'name' => 'Contact Enquiries',
-                        'route' => 'role.contacts.index',
-                        'permission' => 'contact.list',
-                    ],
-                    [
-                        'name' => 'Counsellor Bookings',
-                        'route' => 'role.booking-sessions.index',
-                        'permission' => 'bookings.list',
-                    ],
-                ],
-            ],
-            [
                 'name' => 'Destinations',
                 'icon' => 'map',
-                'subItems' => [
-                    [
-                        'name' => 'Destinations',
-                        'route' => 'role.destinations.index',
-                        'permission' => 'destinations.list',
-                    ],
-                ],
+                'route' => 'role.destinations.index',
+                'permission' => 'destinations.list',
+
             ],
+
             [
                 'name' => 'Settings',
                 'icon' => 'setting',
@@ -196,12 +193,12 @@ public static function getSettingItems()
 
     public static function getHRMItems()
     {
-        return [         
-            
-              [
+        return [
+
+            [
                 'name' => 'HRM Catalog',
                 'icon' => 'catalog',
-                   'subItems' => [                   
+                'subItems' => [
                     [
                         'name' => 'Branches',
                         'route' => 'role.branches.index',
@@ -222,21 +219,21 @@ public static function getSettingItems()
                         'route' => 'role.designations.index',
                         'permission' => 'designation.list',
                     ]
-                    
+
                 ],
             ],
-                       
+
             [
                 'name' => ' Employee Manage',
                 'icon' => 'user-profile',
-                'subItems' => [           
-                   
-                     [
+                'subItems' => [
+
+                    [
                         'name' => 'Employees',
                         'route' => 'role.employees.index',
                         'permission' => 'employee.list',
                     ],
-                    
+
                 ],
             ],
             [
@@ -258,7 +255,7 @@ public static function getSettingItems()
             [
                 'name' => 'Announcements',
                 'icon' => 'announcement',
-                'subItems' => [                   
+                'subItems' => [
                     [
                         'name' => 'Holidays',
                         'route' => 'role.holidays.index',
@@ -268,61 +265,61 @@ public static function getSettingItems()
                         'name' => 'Notices',
                         'route' => 'role.notices.index',
                         'permission' => 'notice.list',
-                    ],                
-                    
+                    ],
+
                 ],
             ],
 
             [
                 'name' => 'Leave Manages',
                 'icon' => 'leave',
-                'subItems' => [ 
+                'subItems' => [
                     [
                         'name' => 'Leaves',
                         'route' => 'role.leave-types.index',
                         'permission' => 'leave-type.list',
-                    ], 
+                    ],
                     [
                         'name' => 'Leave Applications',
                         'route' => 'role.leave-application.index',
                         'permission' => 'leave-application.list',
-                    ],                  
-                    
+                    ],
+
                 ],
             ],
 
-           
+
         ];
     }
 
 
 
-public static function getMenuGroups()
-{
-    $groups = [
-        [
-            'title' => 'Main Memu',
-            'items' => self::visibleItems(self::getMainItems()),
-        ],
-          [
-            'title' => 'HRM Menu',
-            'items' => self::visibleItems(self::getHRMItems()),
-        ],
-        [
-            'title' => 'CRM Menu',
-            'items' => self::visibleItems(self::getCRMItems()),
-        ],
-         [
-            'title' => 'Company Settings',
-            'items' => self::visibleItems(self::getSettingItems()),
-        ],
-    ];
+    public static function getMenuGroups()
+    {
+        $groups = [
+            [
+                'title' => 'Main Memu',
+                'items' => self::visibleItems(self::getMainItems()),
+            ],
+            [
+                'title' => 'HRM Menu',
+                'items' => self::visibleItems(self::getHRMItems()),
+            ],
+            [
+                'title' => 'CRM Menu',
+                'items' => self::visibleItems(self::getCRMItems()),
+            ],
+            [
+                'title' => 'Company Settings',
+                'items' => self::visibleItems(self::getSettingItems()),
+            ],
+        ];
 
-    // Hide entire group if no accessible menu items
-    return array_values(array_filter($groups, function ($group) {
-        return !empty($group['items']);
-    }));
-}
+        // Hide entire group if no accessible menu items
+        return array_values(array_filter($groups, function ($group) {
+            return !empty($group['items']);
+        }));
+    }
 
 
     public static function rolePath(string $path): string

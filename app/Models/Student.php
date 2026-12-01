@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\student\AcademicInformation;
 use App\Models\student\Address;
 use App\Models\student\ImmigrationRefusal;
+use App\Models\student\Inquiry;
 use App\Models\student\Referrals;
 use App\Models\student\StudentDocument;
 use App\Models\student\StudentEmail;
@@ -149,4 +150,8 @@ class Student extends Model
     {
         return $this->hasOne(Referrals::class, 'student_id');
     }
+    public function inquiries()
+{
+    return $this->hasMany(Inquiry::class);
+}
 }

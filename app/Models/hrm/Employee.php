@@ -3,6 +3,7 @@
 namespace App\Models\hrm;
 
 use App\Models\CounsellorBooking;
+use App\Models\student\Inquiry;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -116,5 +117,9 @@ class Employee extends Model
     {
         return $this->belongsTo(\App\Models\City::class);
     }
+    public function inquiries()
+{
+    return $this->hasMany(Inquiry::class, 'employee_id');
+}
 
 }

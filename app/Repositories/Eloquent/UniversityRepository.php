@@ -13,38 +13,38 @@ use Illuminate\Support\Facades\Storage;
 class UniversityRepository implements UniversityRepositoryInterface
 {
 
-use HandlesFiles;
+    use HandlesFiles;
     /**
      * Get paginated universities.
      */
     public function paginate(array $filters = [], int $perPage = 20): LengthAwarePaginator
     {
         $query = University::query()
-           ->select([
-            'id',
-            'name',
-            'slug',
-            'short_name',
-            'tag',
-            'logo',
-            'banner',
-            'email',
-            'phone',
-            'website',
-            'state',
-            'address',
-            'global_ranking',
-            'national_ranking',
-            'accreditation',
-            'description',
-            'overview',
-            'campus_facilities',
-            'is_active',
-        ])->withCount([
-        'campuses',
-        'courses',
-        'intakes',
-    ]);
+            ->select([
+                'id',
+                'name',
+                'slug',
+                'short_name',
+                'tag',
+                'logo',
+                'banner',
+                'email',
+                'phone',
+                'website',
+                'state',
+                'address',
+                'global_ranking',
+                'national_ranking',
+                'accreditation',
+                'description',
+                'overview',
+                'campus_facilities',
+                'is_active',
+            ])->withCount([
+                'campuses',
+                'courses',
+                'intakes',
+            ]);
 
         /*
          * Search
@@ -72,7 +72,7 @@ use HandlesFiles;
         if (array_key_exists('city_id', $filters) && $filters['city_id'] !== null && $filters['city_id'] !== '') {
             $query->where('city_id', $filters['city_id']);
         }
-         if (!empty($filters['tag'])) {
+        if (!empty($filters['tag'])) {
             $query->where('tag', $filters['tag']);
         }
 
@@ -111,144 +111,144 @@ use HandlesFiles;
     /**
      * Create university.
      */
-   public function create(
-    array $data,
-    ?Request $request = null
-): University {
-    return DB::transaction(function () use ($data, $request) {
+    public function create(
+        array $data,
+        ?Request $request = null
+    ): University {
+        return DB::transaction(function () use ($data, $request) {
 
-        /*
+            /*
          * Normalize repeatable inputs.
          */
-        if (array_key_exists('campus_facilities', $data)) {
-            $data['campus_facilities'] =
-                $this->normalizeFacilities(
-                    $data['campus_facilities']
-                );
-        }
+            if (array_key_exists('campus_facilities', $data)) {
+                $data['campus_facilities'] =
+                    $this->normalizeFacilities(
+                        $data['campus_facilities']
+                    );
+            }
 
-        /*
+            /*
          * Generate unique slug.
          */
-        $data['slug'] = University::generateUniqueSlug([
-            $data['name'] ?? null,
-            $data['short_name'] ?? null,
-        ]);
+            $data['slug'] = University::generateUniqueSlug([
+                $data['name'] ?? null,
+                $data['short_name'] ?? null,
+            ]);
 
-        /*
+            /*
          * Upload logo.
          */
-        if ($request?->hasFile('logo')) {
-            $data['logo'] = $this->uploadFile(
-                $request->file('logo'),
-                'universities/logos'
-            );
-        }
+            if ($request?->hasFile('logo')) {
+                $data['logo'] = $this->uploadFile(
+                    $request->file('logo'),
+                    'universities/logos'
+                );
+            }
 
-        /*
+            /*
          * Upload banner.
          */
-        if ($request?->hasFile('banner')) {
-            $data['banner'] = $this->uploadFile(
-                $request->file('banner'),
-                'universities/banners'
-            );
-        }
+            if ($request?->hasFile('banner')) {
+                $data['banner'] = $this->uploadFile(
+                    $request->file('banner'),
+                    'universities/banners'
+                );
+            }
 
-        return University::create($data);
-    });
-}
+            return University::create($data);
+        });
+    }
 
     /**
      * Update university.
      */
- public function update(
-    University $university,
-    array $data,
-    ?Request $request = null
-): University {
-    return DB::transaction(function () use (
-        $university,
-        $data,
-        $request
-    ) {
+    public function update(
+        University $university,
+        array $data,
+        ?Request $request = null
+    ): University {
+        return DB::transaction(function () use (
+            $university,
+            $data,
+            $request
+        ) {
 
-        /*
+            /*
          * Normalize repeatable inputs.
          */
-        if (array_key_exists('campus_facilities', $data)) {
-            $data['campus_facilities'] =
-                $this->normalizeFacilities(
-                    $data['campus_facilities']
-                );
-        }
+            if (array_key_exists('campus_facilities', $data)) {
+                $data['campus_facilities'] =
+                    $this->normalizeFacilities(
+                        $data['campus_facilities']
+                    );
+            }
 
-        /*
+            /*
          * Regenerate slug when name changes
          * or slug is missing.
          */
-        if (
-            array_key_exists('name', $data) ||
-            blank($university->slug)
-        ) {
-            $data['slug'] = University::generateUniqueSlug(
-                [
-                    $data['name'] ?? $university->name,
-                    $data['short_name'] ?? $university->short_name,
-                ],
-                $university->id
-            );
-        }
+            if (
+                array_key_exists('name', $data) ||
+                blank($university->slug)
+            ) {
+                $data['slug'] = University::generateUniqueSlug(
+                    [
+                        $data['name'] ?? $university->name,
+                        $data['short_name'] ?? $university->short_name,
+                    ],
+                    $university->id
+                );
+            }
 
-        /*
+            /*
          * Replace logo.
          */
-        if ($request?->hasFile('logo')) {
-            $data['logo'] = $this->replaceFile(
-                $request->file('logo'),
-                $university->logo,
-                'universities/logos'
-            );
-        }
+            if ($request?->hasFile('logo')) {
+                $data['logo'] = $this->replaceFile(
+                    $request->file('logo'),
+                    $university->logo,
+                    'universities/logos'
+                );
+            }
 
-        /*
+            /*
          * Replace banner.
          */
-        if ($request?->hasFile('banner')) {
-            $data['banner'] = $this->replaceFile(
-                $request->file('banner'),
-                $university->banner,
-                'universities/banners'
-            );
-        }
+            if ($request?->hasFile('banner')) {
+                $data['banner'] = $this->replaceFile(
+                    $request->file('banner'),
+                    $university->banner,
+                    'universities/banners'
+                );
+            }
 
-        /*
+            /*
          * Only update validated fields.
          */
-        $university->fill($data);
-        $university->save();
+            $university->fill($data);
+            $university->save();
 
-        return $university->fresh([
-            'country',
-            'city',
-        ]);
-    });
-}
+            return $university->fresh([
+                'country',
+                'city',
+            ]);
+        });
+    }
 
     /**
      * Delete university.
      */
-public function delete(
-    University $university
-): bool {
-    return DB::transaction(function () use ($university) {
+    public function delete(
+        University $university
+    ): bool {
+        return DB::transaction(function () use ($university) {
 
-        $this->deleteFile($university->logo);
-        $this->deleteFile($university->banner);
+            $this->deleteFile($university->logo);
+            $this->deleteFile($university->banner);
 
-        return $university->delete();
-    });
-}
+            return $university->delete();
+        });
+    }
 
     /**
      * Normalize campus facilities by removing empty values.
@@ -257,7 +257,7 @@ public function delete(
     {
         return array_values(array_filter(
             $facilities,
-            fn ($facility) => filled(is_string($facility) ? trim($facility) : $facility)
+            fn($facility) => filled(is_string($facility) ? trim($facility) : $facility)
         ));
     }
 }

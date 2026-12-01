@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Country;
 use App\Models\University;
 use Illuminate\Http\Request;
+use App\Repositories\Interfaces\UniversityRepositoryInterface;
 
 class DestinationController extends Controller
 {
+    public function __construct(private readonly UniversityRepositoryInterface $universities) {}
     public function index(Request $request, string $role)
     {
         abort_unless($request->user()->can('destinations.list'), 403);
@@ -24,13 +26,24 @@ class DestinationController extends Controller
     {
         abort_unless($request->user()->can('destinations.list'), 403);
 
-        $universities = University::query()
-            ->where('country_id', $country->id)
-            ->latest()
-            ->paginate(15);
+        $filters = $request->only([
+            'search',
+            'city_id',
+            'tag',
+            'is_active',
+            'is_featured',
+        ]);
+
+        // Force selected country
+        $filters['country_id'] = $country->id;
+
+        $universities = $this->universities->paginate($filters, 20);
 
         // return $universities;
 
-        return view('backend.pages.destinations.destinations-university', compact('universities', 'country'));
+        return view(
+            'backend.pages.destinations.destinations-university',
+            compact('universities', 'country')
+        );
     }
 }
