@@ -121,7 +121,7 @@ Route::prefix('{role}')
         Route::resource('designations', DesignationController::class);
         Route::resource('teams', TeamController::class);             
         Route::resource('employees', EmployeeController::class);
-        Route::resource('notices', NoticeController::class);
+       
 
         // employee profile
         Route::prefix('employees/{employee}')->group(function () {
@@ -157,6 +157,7 @@ Route::prefix('{role}')
         Route::patch('holidays/{holiday}/toggle', [HolidayController::class,'toggle'])->name('holidays.toggle');
         Route::resource('holidays', HolidayController::class);
         Route::resource('leave-types', LeaveTypeController::class);
+         Route::resource('notices', NoticeController::class);
 
         // Route::get('employees/{employee}', [EmployeeProfileController::class, 'index'])->name('employee.show');
         // Route::get('setting', [SettingController::class, 'index'])

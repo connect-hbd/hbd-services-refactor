@@ -1,6 +1,4 @@
-
-<?php
-
+<?php 
 namespace App\Http\Controllers\HR;
 
 use App\Http\Controllers\Controller;
@@ -43,9 +41,7 @@ class NoticeController extends Controller
             ->paginate($perPage)
             ->withQueryString();
 
-        return view(
-            'backend.pages.HR.notices.index',
-            compact('notices')
+        return view('backend.pages.HR.notices.index',compact('notices')
         );
     }
 
