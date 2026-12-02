@@ -152,13 +152,17 @@
                             Flags
                         </th>
 
-                        <th class="px-5 py-4 text-xs font-medium uppercase tracking-wider text-neutral-500">
+                        {{-- <th class="px-5 py-4 text-xs font-medium uppercase tracking-wider text-neutral-500">
                             Status
-                        </th>
+                        </th> --}}
 
-                        <th class="px-5 py-4 text-right text-xs font-medium uppercase tracking-wider text-neutral-500">
-                            Action
-                        </th>
+
+
+                        @can('holiday.manage')
+                            <th class="px-5 py-4 text-right text-xs font-medium uppercase tracking-wider text-neutral-500">
+                                Action
+                            </th>
+                        @endcan
                     </tr>
                 </thead>
 
@@ -226,7 +230,7 @@
 
 
                             {{-- Status --}}
-                            <td class="px-5 py-4 text-sm">
+                            {{-- <td class="px-5 py-4 text-sm">
                                 <div class="flex items-center gap-3">
                                     <button type="button" role="switch" :aria-checked="row.status === 'active'"
                                         :aria-label="'Toggle ' + row.name + ' status'" :disabled="row.toggling"
@@ -250,10 +254,11 @@
                                         class="min-w-14 text-xs font-medium capitalize"
                                         x-text="row.toggling ? 'Updating...' : row.status"></span>
                                 </div>
-                            </td>
+                            </td> --}}
 
 
                             {{-- Actions --}}
+                             @can('holiday.manage')
                             <td class="px-5 py-4 text-right">
                                 <div class="flex justify-end gap-2">
                                     <a :href="holidayBaseUrl + '/' + row.id + '/edit'"
@@ -272,6 +277,7 @@
                                     </button>
                                 </div>
                             </td>
+                            @endcan
                         </tr>
                     </template>
 

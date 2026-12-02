@@ -107,7 +107,7 @@ class EmployeeController extends Controller
     /**
      * Store user, employee profile and first employment record.
      */
-    public function store(StoreEmployeeRequest $request)
+    public function store(string $role,StoreEmployeeRequest $request)
     {
         $validated = $request->validated();
 
@@ -140,9 +140,7 @@ class EmployeeController extends Controller
             });
 
             return redirect()
-                ->route('role.employees.index', [
-                    'role' => $request->route('role'),
-                ])
+                ->route('role.employees.index', ['role' => $role])
                 ->with('success', 'Employee created successfully.');
         } catch (Throwable $e) {
             report($e);

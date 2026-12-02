@@ -224,6 +224,14 @@ class RolePermissionSeeder extends Seeder
             'holiday.status.change',
             'holiday.manage',
 
+            //notices
+            'notice.list',
+            'notice.create',
+            'notice.edit',
+            'notice.delete',
+            'notice.status.change',
+            'notice.manage',
+
             //leave types
             'leave-type.list',
             'leave-type.create',

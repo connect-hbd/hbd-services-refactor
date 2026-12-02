@@ -28,6 +28,7 @@ use App\Http\Controllers\HR\DesignationController;
 use App\Http\Controllers\HR\EmployeeController;
 use App\Http\Controllers\HR\HolidayController;
 use App\Http\Controllers\HR\LeaveTypeController;
+use App\Http\Controllers\HR\NoticeController;
 use App\Http\Controllers\HR\TeamController;
 use App\SEO\Controllers\SeoController;
 use Illuminate\Support\Facades\Route;
@@ -120,6 +121,7 @@ Route::prefix('{role}')
         Route::resource('designations', DesignationController::class);
         Route::resource('teams', TeamController::class);             
         Route::resource('employees', EmployeeController::class);
+        Route::resource('notices', NoticeController::class);
 
         // employee profile
         Route::prefix('employees/{employee}')->group(function () {
