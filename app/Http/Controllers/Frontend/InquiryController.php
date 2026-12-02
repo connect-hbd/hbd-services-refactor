@@ -10,6 +10,7 @@ use App\Models\student\StudentEmail;
 use App\Models\student\StudentPhone;
 use App\Models\User;
 use App\Services\LocationService;
+use App\Traits\HandlesContacts;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
@@ -24,6 +25,8 @@ use Illuminate\Validation\ValidationException;
 
 class InquiryController extends Controller
 {
+    use HandlesContacts;
+
     public function index(LocationService $locationService)
     {
         $districts = $locationService->getAllDistricts();
@@ -91,13 +94,13 @@ class InquiryController extends Controller
         }
 
         $student = $this->findStudentByContacts($phone, $email);
-        $this->assertContactsAvailable($student, $phone, $email);
+        $this->assertInquiryContactsAvailable($phone, $email, $student);
 
         try {
             $result = DB::transaction(function () use ($request, $validated, $phone, $email) {
                 // Recheck inside the transaction to catch concurrent submissions.
                 $student = $this->findStudentByContacts($phone, $email);
-                $this->assertContactsAvailable($student, $phone, $email);
+                $this->assertInquiryContactsAvailable($phone, $email, $student);
 
                 $wasCreated = $student === null;
                 $fullName = trim($validated['first_name'].' '.$validated['last_name']);
@@ -242,51 +245,14 @@ class InquiryController extends Controller
         ]);
     }
 
-    /** Reject contacts owned by somebody other than the student being updated. */
-    private function assertContactsAvailable(?Student $student, string $phone, string $email): void
+    /** Inquiry logic: allow the matched profile's own contacts, ignore legacy leads. */
+    private function assertInquiryContactsAvailable(string $phone, string $email, ?Student $student): void
     {
-        $errors = [];
-        $userId = $student?->user_id;
-        $studentId = $student?->id;
-
-        $phoneUser = User::query()->where('phone', $phone)->first();
-        if ($phoneUser && (! $userId || (int) $phoneUser->id !== (int) $userId)) {
-            $errors['phone'] = 'This phone number is already registered.';
-        }
-
-        $phoneRecord = StudentPhone::query()->where('phone', $phone)->first();
-        if ($phoneRecord && (! $studentId || (int) $phoneRecord->student_id !== (int) $studentId)) {
-            $errors['phone'] = 'This phone number is already registered.';
-        }
-
-        $emailUser = User::query()->whereRaw('LOWER(TRIM(email)) = ?', [$email])->first();
-        if ($emailUser && (! $userId || (int) $emailUser->id !== (int) $userId)) {
-            $errors['email'] = 'This email address is already registered.';
-        }
-
-        $emailRecord = StudentEmail::query()->whereRaw('LOWER(TRIM(email)) = ?', [$email])->first();
-        if ($emailRecord && (! $studentId || (int) $emailRecord->student_id !== (int) $studentId)) {
-            $errors['email'] = 'This email address is already registered.';
-        }
-
-        if ($errors !== []) {
-            throw ValidationException::withMessages($errors);
-        }
-    }
-
-    private function normalizePhone(string $phone): string
-    {
-        return preg_replace('/\D/', '', $phone) ?? '';
-    }
-
-    private function normalizeEmail(string $email): string
-    {
-        return mb_strtolower(trim($email));
-    }
-
-    private function isUniqueConstraintViolation(QueryException $exception): bool
-    {
-        return in_array($exception->getCode(), ['23000', '23505'], true);
+        $this->assertContactsAvailable($phone, $email, [
+            'exclude_user_id' => $student ? (int) $student->user_id : null,
+            'exclude_student_id' => $student?->id,
+            'check_legacy_contacts' => false,
+        ]);
     }
 
     /* ------------------------------------------------------------------ */

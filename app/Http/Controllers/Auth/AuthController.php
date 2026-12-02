@@ -3,12 +3,9 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\ContactPoint;
-use App\Models\Contacts;
 use App\Models\Student;
-use App\Models\student\StudentEmail;
-use App\Models\student\StudentPhone;
 use App\Models\User;
+use App\Traits\HandlesContacts;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,6 +18,8 @@ use Illuminate\View\View;
 
 class AuthController extends Controller
 {
+    use HandlesContacts;
+
     public function showLoginForm(): View|RedirectResponse
     {
         if (Auth::check() && Auth::user()->isActive() && Auth::user()->rolePrefix()) {
@@ -360,50 +359,5 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         return redirect()->route('student.student-profile')->with('message', 'Check-in successful. Welcome!');
-    }
-
-    private function normalizePhone(string $phone): string
-    {
-        return preg_replace('/\D/', '', $phone) ?? '';
-    }
-
-    private function normalizeEmail(string $email): string
-    {
-        return mb_strtolower(trim($email));
-    }
-
-    /** Check primary and alternate contacts, including legacy contact submissions. */
-    private function assertContactsAvailable(?string $phone, ?string $email): void
-    {
-        $errors = [];
-        if ($phone !== null) {
-            $phoneExists = User::where('phone', $phone)->exists()
-                || StudentPhone::where('phone', $phone)->exists()
-                || ContactPoint::where('type', 'phone')->where(function ($query) use ($phone) {
-                    $query->where('normalized_value', $phone)->orWhere('value', $phone);
-                })->exists()
-                || Contacts::whereRaw("REPLACE(REPLACE(REPLACE(REPLACE(phone, '+', ''), '-', ''), ' ', ''), '(', '') = ?", [$phone])->exists();
-            if ($phoneExists) {
-                $errors['phone'] = 'This phone number is already registered.';
-            }
-        }
-        if ($email !== null) {
-            $emailExists = User::whereRaw('LOWER(TRIM(email)) = ?', [$email])->exists()
-                || StudentEmail::whereRaw('LOWER(TRIM(email)) = ?', [$email])->exists()
-                || ContactPoint::where('type', 'email')->whereRaw('LOWER(TRIM(normalized_value)) = ?', [$email])->exists()
-                || ContactPoint::where('type', 'email')->whereRaw('LOWER(TRIM(value)) = ?', [$email])->exists()
-                || Contacts::whereRaw('LOWER(TRIM(email)) = ?', [$email])->exists();
-            if ($emailExists) {
-                $errors['email'] = 'This email address is already registered.';
-            }
-        }
-        if ($errors) {
-            throw ValidationException::withMessages($errors);
-        }
-    }
-
-    private function isUniqueConstraintViolation(QueryException $exception): bool
-    {
-        return in_array($exception->getCode(), ['23000', '23505'], true);
     }
 }
