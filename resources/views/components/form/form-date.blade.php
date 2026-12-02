@@ -7,6 +7,7 @@
     'defaultDate' => null,
     'dateFormat' => 'Y-m-d',
     'required' => false,
+    'requiredExpression' => null,
 ])
 
 <div
@@ -56,8 +57,8 @@
     @if($label)
         <label for="{{ $id }}" class="block mb-1.5 text-sm font-medium text-neutral-700 dark:text-neutral-300">
             {{ $label }}
-            @if($required)
-                <span class="text-rose-500">*</span>
+            @if($required || $requiredExpression)
+                <span class="text-rose-500" @if($requiredExpression) x-show="{{ $requiredExpression }}" @endif>*</span>
             @endif
         </label>
     @endif

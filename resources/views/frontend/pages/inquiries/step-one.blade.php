@@ -39,15 +39,6 @@
     </div>
 
     <!-- City -->
-    {{-- <div>
-        <label for="full_address" class="block text-sm font-medium text-slate-700 mb-1">
-            Which city are you from? <span class="text-red-500">*</span>
-        </label>
-        <input type="text" id="full_address" name="full_address" placeholder="e.g. Dhaka, Chattogram, Sylhet"
-            required
-            class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 placeholder-slate-400 transition focus:border-[#1968b2] focus:outline-none focus:ring-2 focus:ring-[#1968b2]/20">
-    </div> --}}
-
   <x-form.searchable-select
     name="district_id"
     :options="$districts"

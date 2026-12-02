@@ -62,19 +62,24 @@
              </div>
          </div>
 
-         <!-- State 2: NO -> Tentative Exam Date (No Past Dates) -->
+         <!-- State 2: NO -> Tentative Exam Date (No Past Dates) -->      
+
          <div class="col-start-1 row-start-1 p-4 flex flex-col justify-center transition-opacity duration-200"
-             :class="hasEnglishTest === 'will_sit' ? 'opacity-100 pointer-events-auto z-10' :
+             :class="hasEnglishTest === 'will_sit'
+                 ?
+                 'opacity-100 pointer-events-auto z-10' :
                  'opacity-0 pointer-events-none z-0'">
-             <label for="ep_tentative_date" class="block text-sm font-medium text-slate-700 mb-1">
-                 Tentative date you are planning to sit for the exam? <span class="text-red-500">*</span>
-             </label>
-             <input type="date" id="ep_tentative_date" name="ep_tentative_date" :min="today"
-                 :required="step === 2 && hasEnglishTest === 'will_sit'"
-                 :disabled="step !== 2 || hasEnglishTest !== 'will_sit'"
-                 class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 transition focus:border-[#1968b2] focus:outline-none focus:ring-2 focus:ring-[#1968b2]/20">
-             <p class="text-xs text-slate-500 mt-1.5">Past dates are disabled. Choose today or a
-                 future date.</p>
+
+             <x-form.form-date id="ep_tentative_date" name="ep_tentative_date"
+                 label="Tentative date you are planning to sit for the exam?" placeholder="YYYY-MM-DD" min="{{ now()->format('Y-m-d') }}"
+                 required-expression="step === 2 && hasEnglishTest === 'will_sit'"
+                 x-bind:required="step === 2 && hasEnglishTest === 'will_sit'"
+                 x-bind:disabled="step !== 2 || hasEnglishTest !== 'will_sit'"
+                 :value="old('ep_tentative_date')" />
+
+             <p class="text-xs text-slate-500 mt-1.5">
+                 Past dates are disabled. Choose today or a future date.
+             </p>
          </div>
 
      </div>
