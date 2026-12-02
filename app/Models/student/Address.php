@@ -14,8 +14,9 @@ class Address extends Model
         'student_id',
         'type',
         'address',
-        'city_id',
-        'country_id',
+        'division_id',
+        'district_id',
+        'upazila_id',
         'post_code',
     ];
 

@@ -71,7 +71,8 @@
                  'opacity-0 pointer-events-none z-0'">
 
              <x-form.form-date id="ep_tentative_date" name="ep_tentative_date"
-                 label="Tentative date you are planning to sit for the exam?" placeholder="YYYY-MM-DD" min="{{ now()->format('Y-m-d') }}"
+                 label="Tentative date you are planning to sit for the exam?" placeholder="YYYY-MM-DD"
+                 min-date="{{ now()->format('Y-m-d') }}"
                  required-expression="step === 2 && hasEnglishTest === 'will_sit'"
                  x-bind:required="step === 2 && hasEnglishTest === 'will_sit'"
                  x-bind:disabled="step !== 2 || hasEnglishTest !== 'will_sit'"
