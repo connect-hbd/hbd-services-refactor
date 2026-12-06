@@ -27,6 +27,7 @@ use App\Http\Controllers\HR\DepartmentController;
 use App\Http\Controllers\HR\DesignationController;
 use App\Http\Controllers\HR\EmployeeController;
 use App\Http\Controllers\HR\HolidayController;
+use App\Http\Controllers\HR\LeaveApplicationController;
 use App\Http\Controllers\HR\LeaveTypeController;
 use App\Http\Controllers\HR\NoticeController;
 use App\Http\Controllers\HR\TeamController;
@@ -157,6 +158,7 @@ Route::prefix('{role}')
         Route::patch('holidays/{holiday}/toggle', [HolidayController::class,'toggle'])->name('holidays.toggle');
         Route::resource('holidays', HolidayController::class);
         Route::resource('leave-types', LeaveTypeController::class);
+        Route::resource('leave-applications', LeaveApplicationController::class);
          Route::resource('notices', NoticeController::class);
 
         // Route::get('employees/{employee}', [EmployeeProfileController::class, 'index'])->name('employee.show');

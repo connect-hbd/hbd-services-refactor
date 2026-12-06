@@ -239,6 +239,22 @@ class RolePermissionSeeder extends Seeder
             'leave-type.delete',
             'leave-type.status.change',
             'leave-type.manage',
+
+            //leave applications
+            'leave-application.list',
+            'leave-application.view',
+            'leave-application.approve',
+            'leave-application.reject',
+            'leave-application.cancel',
+            'leave-application.manage',
+
+            //leave balances
+            'leave-balance.list',
+            'leave-balance.view',
+            'leave-balance.approve',
+            'leave-balance.reject',
+            'leave-balance.cancel',
+            'leave-balance.manage',
         ];
 
         foreach ($permissions as $permission) {

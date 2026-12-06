@@ -281,7 +281,7 @@ class MenuHelper
                     ],
                     [
                         'name' => 'Leave Applications',
-                        'route' => 'role.leave-application.index',
+                        'route' => 'role.leave-applications.index',
                         'permission' => 'leave-application.list',
                     ],
 
