@@ -36,39 +36,10 @@ class LeaveApplicationController extends Controller
 
   public function index(Request $request): View
 {
-    $filters = $request->validate([
-        'status' => ['nullable', 'in:pending,approved,rejected,cancelled'],
-        'employee_id' => ['nullable', 'integer', 'exists:employees,id'],
-        'leave_type_id' => ['nullable', 'integer', 'exists:leave_types,id'],
-        'start_date' => ['nullable', 'date'],
-        'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
-        'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
-    ]);
+    
+        
 
-    $applications = $this->applicationService
-        ->getAdminApplications($filters)
-        ->paginate($filters['per_page'] ?? 10)
-        ->withQueryString();
-
-    $employees = Employee::query()
-        ->whereHas('user', function ($query) {
-            $query->where('role', 'employee');
-        })
-        ->select(['id', 'user_id', 'employee_id'])
-        ->with('user:id,name')
-        ->orderBy('employee_id')
-        ->get();
-
-    $leaveTypes = LeaveType::query()
-        ->select(['id', 'name'])
-        ->orderBy('name')
-        ->get();
-
-    return view('backend.pages.HR.leaves.index', compact(
-        'applications',
-        'employees',
-        'leaveTypes',
-    ));
+    return view('backend.pages.HR.leaves.index');
 }
 
     public function show(LeaveApplication $leaveApplication): View
@@ -282,7 +253,7 @@ class LeaveApplicationController extends Controller
         );
 
         return redirect()
-            ->route('leave-applications.index')
+            ->route('role.leave-applications.index', ['role' => $request->route('role')])
             ->with('success', 'Leave application approved successfully.');
     }
 
@@ -301,7 +272,7 @@ class LeaveApplicationController extends Controller
         );
 
         return redirect()
-            ->route('leave-applications.index')
+            ->route('role.leave-applications.index', ['role' => $request->route('role')])
             ->with('success', 'Leave application rejected successfully.');
     }
 

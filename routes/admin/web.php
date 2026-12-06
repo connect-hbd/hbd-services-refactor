@@ -157,8 +157,18 @@ Route::prefix('{role}')
         //holidays & leaves
         Route::patch('holidays/{holiday}/toggle', [HolidayController::class,'toggle'])->name('holidays.toggle');
         Route::resource('holidays', HolidayController::class);
+
+        //leave types
         Route::resource('leave-types', LeaveTypeController::class);
+
+        // leave applications
+        Route::post('leave-applications/{leaveApplication}/approve', [LeaveApplicationController::class, 'approve'])->name('leave-applications.approve');
+        Route::post('leave-applications/{leaveApplication}/reject', [LeaveApplicationController::class, 'reject'])->name('leave-applications.reject');
+        Route::post('leave-applications/{leaveApplication}/revert', [LeaveApplicationController::class, 'revert'])->name('leave-applications.revert');
+        Route::get('leaves/calendar', [LeaveApplicationController::class, 'calendar'])->name('leaves.calendar');
         Route::resource('leave-applications', LeaveApplicationController::class);
+
+        //notices
          Route::resource('notices', NoticeController::class);
 
         // Route::get('employees/{employee}', [EmployeeProfileController::class, 'index'])->name('employee.show');

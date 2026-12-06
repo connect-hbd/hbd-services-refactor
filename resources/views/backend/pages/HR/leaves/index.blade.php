@@ -1,552 +1,680 @@
 @extends('backend.layouts.app')
 
 @section('content')
-<div
-    x-data="leaveApplicationsPage({
-        employees: @js($employees->map(fn($e) => ['id' => $e->id, 'name' => $e->name, 'code' => $e->employee_id])),
-        selectedEmployeeId: @js(request('employee_id')),
-        routes: {
-            approveTemplate: @js(route('leave-applications.approve', ':id')),
-            rejectTemplate: @js(route('leave-applications.reject', ':id')),
-            revertTemplate: @js(route('leave-applications.revert', ':id')),
-        }
-    })"
-    class="min-h-screen bg-gray-50 dark:bg-gray-950 py-8"
->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+    
+<div x-data="leaveManagement()" class="space-y-6">
 
-        {{-- Success Banner --}}
-        @if (session('success'))
-            <div class="p-4 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 rounded-2xl flex items-center justify-between gap-3 shadow-xs">
-                <div class="flex items-center gap-3">
-                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-400">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7" />
-                        </svg>
-                    </span>
-                    <p class="text-sm font-medium text-emerald-800 dark:text-emerald-200">
-                        {{ session('success') }}
-                    </p>
+    {{-- Page Header --}}
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h2 class="mt-1 text-2xl font-bold text-neutral-900 dark:text-white">
+                Leave Applications
+            </h2>
+            <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+                Manage and track employee leave applications.
+            </p>
+        </div>
+
+        {{-- Employee Apply Button --}}
+        <a href="#"
+            class="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1968b2] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#145894] transition">
+            <iconify-icon icon="lucide:plus" class="text-lg"></iconify-icon>
+            Apply for Leave
+        </a>
+    </div>
+
+
+    {{-- Application List Card --}}
+    <div class="overflow-hidden rounded-2xl border border-neutral-200/80 dark:border-white/[0.06] bg-white dark:bg-neutral-900 shadow-sm">
+
+        {{-- Search & Filters --}}
+        <div class="p-4 sm:p-5 border-b border-neutral-100 dark:border-white/[0.06]">
+
+            <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+
+                {{-- Search --}}
+                <div class="relative w-full xl:max-w-sm">
+                    <iconify-icon icon="lucide:search"
+                        class="absolute left-3.5 top-3 text-neutral-400 text-lg"></iconify-icon>
+
+                    <input type="text"
+                        x-model="search"
+                        placeholder="Search employee, leave type..."
+                        class="h-10 w-full rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 pl-10 pr-4 text-sm text-neutral-800 dark:text-white outline-none focus:border-[#1968b2] focus:ring-2 focus:ring-[#1968b2]/10 transition">
+                </div>
+
+
+                {{-- Filters --}}
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+
+                   @include('backend.pages.HR.leaves.leave-filter')
                 </div>
             </div>
-        @endif
 
-        {{-- Validation Errors --}}
-        @if ($errors->any())
-            <div class="p-4 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800/70 rounded-2xl text-red-800 dark:text-red-200 text-sm">
-                <p class="font-semibold mb-1">Please fix the following errors:</p>
-                <ul class="list-disc list-inside space-y-0.5">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
+            <div class="flex items-center justify-between mt-4">
+                <div class="text-xs text-neutral-500 dark:text-neutral-400">
+                    Showing
+                    <span class="font-semibold text-neutral-900 dark:text-white"
+                        x-text="filteredRows.length"></span>
+                    applications
+                </div>
+
+                <button type="button"
+                    @click="resetFilters()"
+                    class="inline-flex items-center gap-1.5 text-xs font-medium text-[#1968b2] hover:underline">
+                    <iconify-icon icon="lucide:refresh-ccw"></iconify-icon>
+                    Reset Filters
+                </button>
             </div>
-        @endif
 
-        {{-- Main Card --}}
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-xs border border-gray-200/80 dark:border-gray-800 overflow-visible">
+        </div>
 
-            {{-- Header + Filters --}}
-            <div class="p-6 border-b border-gray-200 dark:border-gray-800">
-                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+
+        {{-- Table --}}
+        <div class="max-w-full overflow-x-auto">
+
+            <table class="w-full text-left border-collapse">
+
+                <thead class="bg-neutral-50/80 dark:bg-white/[0.02] border-b border-neutral-100 dark:border-white/[0.06]">
+                    <tr>
+                        <th class="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-neutral-500">Application</th>
+
+                        <th x-show="canManage" class="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-neutral-500">Employee</th>
+
+                        <th class="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-neutral-500">Leave Type</th>
+
+                        <th class="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-neutral-500">Leave Period</th>
+
+                        <th class="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-neutral-500">Days</th>
+
+                        <th class="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-neutral-500">Applied On</th>
+
+                        <th class="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-neutral-500">Status</th>
+
+                        <th class="px-5 py-4 text-right text-xs font-semibold uppercase tracking-wider text-neutral-500">Action</th>
+                    </tr>
+                </thead>
+
+
+                <tbody class="divide-y divide-neutral-100 dark:divide-white/[0.05]">
+
+                    {{-- Empty State --}}
+                    <template x-if="filteredRows.length === 0">
+                        <tr>
+                            <td :colspan="canManage ? 8 : 7" class="px-5 py-16 text-center">
+                                <div class="flex flex-col items-center gap-2 text-neutral-400">
+                                    <iconify-icon icon="lucide:calendar-x" class="text-4xl"></iconify-icon>
+                                    <p class="text-sm font-medium">No leave applications found</p>
+                                    <p class="text-xs">Try changing your search or filters.</p>
+                                </div>
+                            </td>
+                        </tr>
+                    </template>
+
+
+                    {{-- Rows --}}
+                    <template x-for="row in filteredRows" :key="row.id">
+                        <tr class="hover:bg-neutral-50/70 dark:hover:bg-white/[0.015] transition-colors">
+
+                            {{-- Application ID --}}
+                            <td class="px-5 py-4">
+                                <div class="font-semibold text-sm text-neutral-900 dark:text-white"
+                                    x-text="'#LV-' + String(row.id).padStart(4, '0')"></div>
+
+                                <div class="mt-1 text-xs text-neutral-400"
+                                    x-text="row.is_half_day ? 'Half Day' : 'Full Day'"></div>
+                            </td>
+
+
+                            {{-- Employee --}}
+                            <td x-show="canManage" class="px-5 py-4">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="h-9 w-9 shrink-0 rounded-full bg-[#1968b2]/10 text-[#1968b2] flex items-center justify-center text-xs font-bold"
+                                        x-text="row.employee.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()">
+                                    </div>
+
+                                    <div>
+                                        <div class="text-sm font-medium text-neutral-900 dark:text-white"
+                                            x-text="row.employee"></div>
+                                        <div class="text-xs text-neutral-400"
+                                            x-text="row.designation"></div>
+                                    </div>
+                                </div>
+                            </td>
+
+
+                            {{-- Leave Type --}}
+                            <td class="px-5 py-4">
+                                <div class="flex items-center gap-2">
+                                    <div :class="row.typeColor"
+                                        class="h-8 w-8 rounded-lg flex items-center justify-center shrink-0">
+                                        <iconify-icon icon="lucide:calendar-days" class="text-base"></iconify-icon>
+                                    </div>
+
+                                    <div>
+                                        <div class="text-sm font-medium text-neutral-800 dark:text-neutral-200"
+                                            x-text="row.leave_type"></div>
+
+                                        <div x-show="row.is_half_day"
+                                            class="text-xs text-amber-600 mt-0.5"
+                                            x-text="row.half_day_type === 'first_half' ? 'First Half' : 'Second Half'">
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+
+
+                            {{-- Period --}}
+                            <td class="px-5 py-4">
+                                <div class="text-sm font-medium text-neutral-800 dark:text-neutral-200 whitespace-nowrap"
+                                    x-text="row.start_date + ' - ' + row.end_date"></div>
+                                <div class="text-xs text-neutral-400 mt-1"
+                                    x-text="row.reason"></div>
+                            </td>
+
+
+                            {{-- Total Days --}}
+                            <td class="px-5 py-4">
+                                <span class="inline-flex items-center rounded-lg bg-blue-50 dark:bg-blue-500/10 px-2.5 py-1 text-sm font-semibold text-blue-700 dark:text-blue-400"
+                                    x-text="row.total_days + ' Days'"></span>
+                            </td>
+
+
+                            {{-- Applied Date --}}
+                            <td class="px-5 py-4">
+                                <span class="text-sm text-neutral-600 dark:text-neutral-400 whitespace-nowrap"
+                                    x-text="row.applied_at"></span>
+                            </td>
+
+
+                            {{-- Status --}}
+                            <td class="px-5 py-4">
+                                <span :class="{
+                                    'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400': row.status === 'pending',
+                                    'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400': row.status === 'approved',
+                                    'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400': row.status === 'rejected',
+                                    'bg-neutral-100 text-neutral-600 dark:bg-neutral-700 dark:text-neutral-300': row.status === 'cancelled'
+                                }"
+                                    class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold capitalize whitespace-nowrap">
+
+                                    <span class="h-1.5 w-1.5 rounded-full"
+                                        :class="{
+                                            'bg-amber-500': row.status === 'pending',
+                                            'bg-emerald-500': row.status === 'approved',
+                                            'bg-red-500': row.status === 'rejected',
+                                            'bg-neutral-500': row.status === 'cancelled'
+                                        }"></span>
+
+                                    <span x-text="row.status"></span>
+                                </span>
+                            </td>
+
+
+                            {{-- Actions --}}
+                            <td class="px-5 py-4">
+                                <div class="flex justify-end items-center gap-1.5">
+
+                                    {{-- View --}}
+                                    <button type="button"
+                                        @click="viewApplication(row)"
+                                        title="View Application"
+                                        class="h-8 w-8 flex items-center justify-center rounded-lg text-neutral-500 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-500/10 transition">
+                                        <iconify-icon icon="lucide:eye" class="text-lg"></iconify-icon>
+                                    </button>
+
+
+                                    {{-- Admin Approval Actions --}}
+                                    <template x-if="canManage && row.status === 'pending'">
+                                        <div class="flex items-center gap-1.5">
+
+                                            <button type="button"
+                                                @click="openAction(row, 'approved')"
+                                                title="Approve"
+                                                class="h-8 w-8 flex items-center justify-center rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition">
+                                                <iconify-icon icon="lucide:check-circle" class="text-lg"></iconify-icon>
+                                            </button>
+
+                                            <button type="button"
+                                                @click="openAction(row, 'rejected')"
+                                                title="Reject"
+                                                class="h-8 w-8 flex items-center justify-center rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 transition">
+                                                <iconify-icon icon="lucide:x-circle" class="text-lg"></iconify-icon>
+                                            </button>
+
+                                        </div>
+                                    </template>
+
+
+                                    {{-- Employee Cancellation --}}
+                                    <template x-if="!canManage && row.status === 'pending'">
+                                        <button type="button"
+                                            @click="openAction(row, 'cancelled')"
+                                            title="Cancel Application"
+                                            class="h-8 w-8 flex items-center justify-center rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition">
+                                            <iconify-icon icon="lucide:ban" class="text-lg"></iconify-icon>
+                                        </button>
+                                    </template>
+
+                                </div>
+                            </td>
+
+                        </tr>
+                    </template>
+
+                </tbody>
+            </table>
+        </div>
+
+
+        {{-- Footer --}}
+          <div class="flex flex-col sm:flex-row items-center justify-between gap-3 px-5 py-3.5 border-t border-neutral-100 dark:border-white/[0.06] bg-neutral-50/40 dark:bg-white/[0.01]">
+            <div class="text-xs text-neutral-500 dark:text-neutral-400">
+                Showing
+                <span class="font-semibold text-neutral-800 dark:text-neutral-200" x-text="pagination.from"></span>
+                to
+                <span class="font-semibold text-neutral-800 dark:text-neutral-200" x-text="pagination.to"></span>
+                of
+                <span class="font-semibold text-neutral-800 dark:text-neutral-200" x-text="pagination.total"></span>
+                results
+            </div>
+
+            <div class="flex items-center gap-1.5">
+                <button type="button"
+                    @click="fetchRows(pagination.current_page - 1)"
+                    :disabled="pagination.current_page <= 1 || loading"
+                    class="inline-flex items-center gap-1 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-3 py-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-700 disabled:opacity-45 disabled:pointer-events-none transition">
+                    <iconify-icon icon="lucide:chevron-left" class="text-sm"></iconify-icon>
+                    <span>Prev</span>
+                </button>
+
+                <template x-for="page in pagination.last_page" :key="page">
+                    <button type="button"
+                        @click="fetchRows(page)"
+                        :disabled="loading"
+                        :class="page === pagination.current_page
+                            ? 'bg-[#1968b2] text-white border-[#1968b2]'
+                            : 'bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 border-neutral-200 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-700'"
+                        class="h-8 min-w-[2rem] rounded-lg border px-2.5 text-xs font-semibold transition"
+                        x-text="page"></button>
+                </template>
+
+                <button type="button"
+                    @click="fetchRows(pagination.current_page + 1)"
+                    :disabled="pagination.current_page >= pagination.last_page || loading"
+                    class="inline-flex items-center gap-1 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-3 py-1.5 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-700 disabled:opacity-45 disabled:pointer-events-none transition">
+                    <span>Next</span>
+                    <iconify-icon icon="lucide:chevron-right" class="text-sm"></iconify-icon>
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+
+    {{-- View Application Modal --}}
+    <div x-show="showViewModal" x-cloak class="fixed inset-0 z-[99999] overflow-y-auto">
+
+        <div class="fixed inset-0 bg-neutral-950/50 backdrop-blur-sm"
+            @click="showViewModal = false"></div>
+
+        <div class="relative min-h-full flex items-center justify-center p-4">
+            <div class="relative w-full max-w-xl rounded-2xl bg-white dark:bg-neutral-900 shadow-2xl border border-neutral-200 dark:border-neutral-800">
+
+                <div class="flex items-center justify-between p-5 border-b border-neutral-100 dark:border-neutral-800">
                     <div>
-                        <div class="flex items-center gap-3">
-                            <h1 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
-                                Leave Applications
-                            </h1>
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
-                                {{ $applications->where('status', 'pending')->count() }} Pending
-                            </span>
+                        <h3 class="text-lg font-bold text-neutral-900 dark:text-white">Application Details</h3>
+                        <p class="text-xs text-neutral-500 mt-1" x-text="selectedRow ? '#LV-' + selectedRow.id : ''"></p>
+                    </div>
+
+                    <button @click="showViewModal = false"
+                        class="h-8 w-8 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500">
+                        <iconify-icon icon="lucide:x" class="text-lg"></iconify-icon>
+                    </button>
+                </div>
+
+                <template x-if="selectedRow">
+                    <div class="p-5 space-y-5">
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-xs text-neutral-400">Employee</p>
+                                <p class="mt-1 text-sm font-semibold text-neutral-900 dark:text-white" x-text="selectedRow.employee"></p>
+                            </div>
+
+                            <div>
+                                <p class="text-xs text-neutral-400">Leave Type</p>
+                                <p class="mt-1 text-sm font-semibold text-neutral-900 dark:text-white" x-text="selectedRow.leave_type"></p>
+                            </div>
+
+                            <div>
+                                <p class="text-xs text-neutral-400">Start Date</p>
+                                <p class="mt-1 text-sm font-medium text-neutral-800 dark:text-neutral-200" x-text="selectedRow.start_date"></p>
+                            </div>
+
+                            <div>
+                                <p class="text-xs text-neutral-400">End Date</p>
+                                <p class="mt-1 text-sm font-medium text-neutral-800 dark:text-neutral-200" x-text="selectedRow.end_date"></p>
+                            </div>
+
+                            <div>
+                                <p class="text-xs text-neutral-400">Total Days</p>
+                                <p class="mt-1 text-sm font-semibold text-neutral-900 dark:text-white" x-text="selectedRow.total_days + ' Days'"></p>
+                            </div>
+
+                            <div>
+                                <p class="text-xs text-neutral-400">Applied On</p>
+                                <p class="mt-1 text-sm font-medium text-neutral-800 dark:text-neutral-200" x-text="selectedRow.applied_at"></p>
+                            </div>
                         </div>
-                        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                            Showing {{ $applications->firstItem() ?? 0 }}–{{ $applications->lastItem() ?? 0 }} of {{ $applications->total() }} total applications
-                        </p>
-                    </div>
 
-                    <div class="flex flex-wrap items-center gap-3">
-                        <a
-                            href="{{ route('leaves.calendar') }}"
-                            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#1968b2] hover:bg-[#155b9d] text-white shadow-xs transition"
-                        >
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                            </svg>
-                            Team Calendar
-                        </a>
+                        <div class="border-t border-neutral-100 dark:border-neutral-800 pt-4">
+                            <p class="text-xs text-neutral-400 mb-2">Reason for Leave</p>
+                            <p class="text-sm text-neutral-700 dark:text-neutral-300 leading-6" x-text="selectedRow.reason"></p>
+                        </div>
+
+                        <div class="border-t border-neutral-100 dark:border-neutral-800 pt-4">
+                            <p class="text-xs text-neutral-400 mb-2">Review Comments</p>
+                            <p class="text-sm text-neutral-700 dark:text-neutral-300" x-text="selectedRow.review_comments || 'No review comments yet.'"></p>
+                        </div>
+
                     </div>
+                </template>
+
+                <div class="flex justify-end p-5 border-t border-neutral-100 dark:border-neutral-800">
+                    <button @click="showViewModal = false"
+                        class="rounded-xl bg-neutral-100 dark:bg-neutral-800 px-5 py-2 text-sm font-semibold text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-neutral-700">
+                        Close
+                    </button>
                 </div>
 
-                {{-- Filter Bar --}}
-                <form x-ref="filterForm" method="GET" class="mt-6 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 items-end">
-                    {{-- Status --}}
-                    <div>
-                        <label for="filter-status" class="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5">
-                            Status
-                        </label>
-                        <select
-                            id="filter-status"
-                            name="status"
-                            @change="$refs.filterForm.submit()"
-                            class="h-11 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800/80 px-3.5 text-sm text-gray-900 dark:text-white focus:border-[#1968b2] focus:ring-2 focus:ring-[#1968b2]/20 outline-none transition"
-                        >
-                            <option value="">All Statuses</option>
-                            @foreach (['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'cancelled' => 'Cancelled'] as $val => $label)
-                                <option value="{{ $val }}" @selected(request('status') === $val)>{{ $label }}</option>
-                            @endforeach
-                        </select>
+            </div>
+        </div>
+    </div>
+
+
+    {{-- Approve / Reject / Cancel Confirmation Modal --}}
+    <div x-show="showActionModal" x-cloak class="fixed inset-0 z-[99999] overflow-y-auto">
+
+        <div class="fixed inset-0 bg-neutral-950/50 backdrop-blur-sm"
+            @click="showActionModal = false"></div>
+
+        <div class="relative min-h-full flex items-center justify-center p-4">
+
+            <div class="w-full max-w-md rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-2xl">
+
+                <div class="p-6">
+
+                    <div class="flex items-start gap-3">
+                        <div :class="{
+                            'bg-emerald-50 text-emerald-600': actionType === 'approved',
+                            'bg-red-50 text-red-600': actionType === 'rejected',
+                            'bg-amber-50 text-amber-600': actionType === 'cancelled'
+                        }"
+                            class="h-11 w-11 rounded-xl flex items-center justify-center shrink-0">
+                            <iconify-icon :icon="actionType === 'approved' ? 'lucide:check-circle' : actionType === 'rejected' ? 'lucide:x-circle' : 'lucide:ban'"
+                                class="text-xl"></iconify-icon>
+                        </div>
+
+                        <div>
+                            <h3 class="text-base font-bold text-neutral-900 dark:text-white"
+                                x-text="actionType === 'approved' ? 'Approve Application?' : actionType === 'rejected' ? 'Reject Application?' : 'Cancel Application?'"></h3>
+
+                            <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+                                Are you sure you want to
+                                <span class="font-semibold capitalize" x-text="actionType"></span>
+                                this leave application?
+                            </p>
+                        </div>
                     </div>
 
-                    {{-- Searchable Employee Dropdown --}}
-                    <div class="relative" @click.outside="employeeOpen = false">
-                        <label class="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5">
-                            Employee
-                        </label>
-                        <input type="hidden" name="employee_id" :value="selectedEmployeeId ?? ''">
 
-                        <button
-                            type="button"
-                            @click="toggleEmployeeDropdown()"
-                            class="h-11 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800/80 px-3.5 text-left text-sm text-gray-900 dark:text-white flex items-center justify-between gap-2 focus:border-[#1968b2] focus:ring-2 focus:ring-[#1968b2]/20 outline-none transition"
-                        >
-                            <span class="truncate" x-text="selectedEmployeeLabel"></span>
-                            <svg class="w-4 h-4 text-gray-400 shrink-0 transition-transform" :class="{ 'rotate-180': employeeOpen }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                            </svg>
+                    <div class="mt-5" x-show="actionType === 'rejected' || actionType === 'cancelled'">
+                        <label class="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+                            Comments / Reason
+                        </label>
+
+                        <textarea x-model="actionComments"
+                            rows="3"
+                            placeholder="Write your comments..."
+                            class="w-full rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 px-3 py-2.5 text-sm text-neutral-800 dark:text-white outline-none focus:border-[#1968b2]"></textarea>
+                    </div>
+
+
+                    <div class="flex justify-end gap-2 mt-6">
+
+                        <button type="button"
+                            @click="showActionModal = false"
+                            class="rounded-xl border border-neutral-200 dark:border-neutral-700 px-4 py-2 text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800">
+                            Back
                         </button>
 
-                        <div
-                            x-show="employeeOpen"
-                            x-cloak
-                            x-transition:enter="transition ease-out duration-150"
-                            x-transition:enter-start="opacity-0 -translate-y-1"
-                            x-transition:enter-end="opacity-100 translate-y-0"
-                            x-transition:leave="transition ease-in duration-100"
-                            x-transition:leave-start="opacity-100 translate-y-0"
-                            x-transition:leave-end="opacity-0 -translate-y-1"
-                            class="absolute z-40 mt-1.5 w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-xl overflow-hidden"
-                        >
-                            <div class="p-2 border-b border-gray-100 dark:border-gray-800">
-                                <input
-                                    type="text"
-                                    x-ref="employeeSearch"
-                                    x-model="employeeQuery"
-                                    placeholder="Search name or employee ID..."
-                                    class="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:border-[#1968b2] outline-none"
-                                >
-                            </div>
+                        <button type="button"
+                            @click="confirmAction()"
+                            :class="{
+                                'bg-emerald-600 hover:bg-emerald-700': actionType === 'approved',
+                                'bg-red-600 hover:bg-red-700': actionType === 'rejected',
+                                'bg-amber-600 hover:bg-amber-700': actionType === 'cancelled'
+                            }"
+                            class="rounded-xl px-4 py-2 text-sm font-semibold text-white transition">
+                            Confirm
+                        </button>
 
-                            <div class="max-h-56 overflow-y-auto divide-y divide-gray-50 dark:divide-gray-800/60">
-                                <button
-                                    type="button"
-                                    @click="selectEmployee(null)"
-                                    class="w-full px-3.5 py-2.5 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-800/70 transition flex items-center justify-between"
-                                    :class="!selectedEmployeeId ? 'bg-[#1968b2]/10 text-[#1968b2] dark:text-sky-400 font-medium' : 'text-gray-700 dark:text-gray-300'"
-                                >
-                                    <span>All Employees</span>
-                                </button>
-
-                                <template x-for="emp in filteredEmployees" :key="emp.id">
-                                    <button
-                                        type="button"
-                                        @click="selectEmployee(emp.id)"
-                                        class="w-full px-3.5 py-2.5 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-800/70 transition"
-                                        :class="String(selectedEmployeeId) === String(emp.id) ? 'bg-[#1968b2]/10 text-[#1968b2] dark:text-sky-400 font-medium' : 'text-gray-800 dark:text-gray-200'"
-                                    >
-                                        <div x-text="emp.name"></div>
-                                        <div class="text-xs text-gray-400" x-text="emp.code"></div>
-                                    </button>
-                                </template>
-
-                                <div x-show="filteredEmployees.length === 0" class="px-4 py-6 text-center text-sm text-gray-400">
-                                    No matching employees
-                                </div>
-                            </div>
-                        </div>
                     </div>
 
-                    {{-- Leave Type --}}
-                    <div>
-                        <label for="filter-leave-type" class="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5">
-                            Leave Type
-                        </label>
-                        <select
-                            id="filter-leave-type"
-                            name="leave_type_id"
-                            @change="$refs.filterForm.submit()"
-                            class="h-11 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800/80 px-3.5 text-sm text-gray-900 dark:text-white focus:border-[#1968b2] focus:ring-2 focus:ring-[#1968b2]/20 outline-none transition"
-                        >
-                            <option value="">All Leave Types</option>
-                            @foreach ($leaveTypes as $type)
-                                <option value="{{ $type->id }}" @selected((string) request('leave_type_id') === (string) $type->id)>
-                                    {{ $type->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    {{-- Reset --}}
-                    <div class="flex justify-end">
-                        @if (request()->hasAny(['status', 'employee_id', 'leave_type_id']))
-                            <a
-                                href="{{ route('leave-applications.index') }}"
-                                class="h-11 inline-flex items-center justify-center px-4 rounded-xl text-sm font-medium border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition"
-                            >
-                                Reset Filters
-                            </a>
-                        @endif
-                    </div>
-                </form>
-            </div>
-
-            {{-- Table --}}
-            <div class="w-full overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="bg-gray-50/80 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-800 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                            <th class="px-6 py-3.5">#</th>
-                            <th class="px-6 py-3.5">Employee</th>
-                            <th class="px-6 py-3.5">Leave Type</th>
-                            <th class="px-6 py-3.5">Dates</th>
-                            <th class="px-6 py-3.5 text-center">Duration</th>
-                            <th class="px-6 py-3.5">Applied On</th>
-                            <th class="px-6 py-3.5 text-center">Status</th>
-                            <th class="px-6 py-3.5 text-right">Actions</th>
-                        </tr>
-                    </thead>
-
-                    <tbody class="divide-y divide-gray-100 dark:divide-gray-800/80 text-sm">
-                        @forelse ($applications as $app)
-                            <tr class="transition {{ $app->status === 'pending' ? 'bg-amber-50/40 dark:bg-amber-950/15 hover:bg-amber-50/70 dark:hover:bg-amber-950/25' : 'hover:bg-gray-50/80 dark:hover:bg-gray-800/40' }}">
-                                <td class="px-6 py-4 text-gray-400 font-mono text-xs">
-                                    {{ $loop->iteration + $applications->perPage() * ($applications->currentPage() - 1) }}
-                                </td>
-
-                                <td class="px-6 py-4">
-                                    <div class="font-semibold text-gray-900 dark:text-white">
-                                        {{ $app->employee->name ?? 'Unknown Employee' }}
-                                    </div>
-                                    <div class="text-xs text-gray-500 dark:text-gray-400">
-                                        ID: {{ $app->employee->employee_id ?? 'N/A' }}
-                                    </div>
-                                </td>
-
-                                <td class="px-6 py-4">
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-400/20">
-                                        {{ $app->leaveType->name ?? 'Unknown Type' }}
-                                    </span>
-                                </td>
-
-                                <td class="px-6 py-4">
-                                    <div class="font-medium text-gray-900 dark:text-gray-100">
-                                        {{ $app->start_date->format('d M Y') }}
-                                        @if (!$app->start_date->isSameDay($app->end_date))
-                                            <span class="text-gray-400 mx-1">→</span>
-                                            {{ $app->end_date->format('d M Y') }}
-                                        @endif
-                                    </div>
-                                    @if ($app->is_half_day)
-                                        <span class="inline-flex mt-1 px-2 py-0.5 text-[11px] font-medium rounded-md bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">
-                                            Half Day · {{ ucfirst(str_replace('_', ' ', $app->half_day_type)) }}
-                                        </span>
-                                    @endif
-                                </td>
-
-                                <td class="px-6 py-4 text-center">
-                                    <span class="text-lg font-bold text-[#1968b2] dark:text-sky-400">
-                                        {{ $app->total_days }}
-                                    </span>
-                                    <span class="block text-[11px] text-gray-400">
-                                        {{ Str::plural('day', $app->total_days) }}
-                                    </span>
-                                </td>
-
-                                <td class="px-6 py-4">
-                                    <div class="text-gray-900 dark:text-gray-200 font-medium">
-                                        {{ $app->applied_at->format('d M Y') }}
-                                    </div>
-                                    <div class="text-xs text-gray-400">
-                                        {{ $app->applied_at->diffForHumans() }}
-                                    </div>
-                                </td>
-
-                                <td class="px-6 py-4 text-center">
-                                    @php
-                                        $badgeClasses = match($app->status) {
-                                            'pending'   => 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-400/20',
-                                            'approved'  => 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-400/20',
-                                            'rejected'  => 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-950/60 dark:text-red-300 dark:ring-red-400/20',
-                                            default     => 'bg-gray-100 text-gray-700 ring-gray-500/20 dark:bg-gray-800 dark:text-gray-300',
-                                        };
-                                    @endphp
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ring-1 ring-inset {{ $badgeClasses }}">
-                                        {{ ucfirst($app->status) }}
-                                    </span>
-
-                                    @if ($app->review_comments)
-                                        <p class="mt-1.5 max-w-48 mx-auto truncate text-xs text-gray-500 dark:text-gray-400" title="{{ $app->review_comments }}">
-                                            “{{ $app->review_comments }}”
-                                        </p>
-                                    @endif
-                                </td>
-
-                                <td class="px-6 py-4 text-right">
-                                    <div class="inline-flex items-center justify-end gap-1.5">
-                                        <a
-                                            href="{{ route('leave-applications.show', $app) }}"
-                                            title="View Details"
-                                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition"
-                                        >
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                            </svg>
-                                        </a>
-
-                                        @if (auth()->user()->role === 'super_admin' || auth()->user()->can('approve_leave_applications'))
-                                            @if ($app->status === 'pending')
-                                                <button
-                                                    type="button"
-                                                    title="Approve"
-                                                    @click="openActionModal('approve', @js([
-                                                        'id' => $app->id,
-                                                        'employee' => $app->employee->name ?? 'Unknown',
-                                                        'leaveType' => $app->leaveType->name ?? 'Unknown',
-                                                        'days' => $app->total_days,
-                                                    ]))"
-                                                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60 transition"
-                                                >
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7" />
-                                                    </svg>
-                                                </button>
-
-                                                <button
-                                                    type="button"
-                                                    title="Reject"
-                                                    @click="openActionModal('reject', @js([
-                                                        'id' => $app->id,
-                                                        'employee' => $app->employee->name ?? 'Unknown',
-                                                        'leaveType' => $app->leaveType->name ?? 'Unknown',
-                                                        'days' => $app->total_days,
-                                                    ]))"
-                                                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-950/60 dark:text-red-300 dark:hover:bg-red-900/60 transition"
-                                                >
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12" />
-                                                    </svg>
-                                                </button>
-                                            @endif
-
-                                            @if ($app->status === 'approved' && $app->start_date->isAfter(today()))
-                                                <button
-                                                    type="button"
-                                                    title="Revert to Pending"
-                                                    @click="openActionModal('revert', @js([
-                                                        'id' => $app->id,
-                                                        'employee' => $app->employee->name ?? 'Unknown',
-                                                        'leaveType' => $app->leaveType->name ?? 'Unknown',
-                                                        'days' => $app->total_days,
-                                                    ]))"
-                                                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300 dark:hover:bg-amber-900/60 transition"
-                                                >
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a4 4 0 0 1 0 8h-1m0 0 3-3m-3 3 3 3M3 10l3-3m-3 3 3 3" />
-                                                    </svg>
-                                                </button>
-                                            @endif
-                                        @endif
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="8" class="px-6 py-16 text-center text-gray-400 dark:text-gray-500">
-                                    <svg class="w-12 h-12 mx-auto mb-3 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-                                    </svg>
-                                    <p class="text-base font-medium text-gray-600 dark:text-gray-400">No leave applications found</p>
-                                    <p class="text-xs mt-1">Try adjusting your filters or check back later.</p>
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            {{-- Pagination & Per-Page --}}
-            <div class="px-6 py-4 bg-gray-50/70 dark:bg-gray-800/40 border-t border-gray-200 dark:border-gray-800 flex flex-col sm:flex-row justify-between items-center gap-4">
-                @if ($applications->total() >= 10)
-                    <form method="GET" class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-                        @foreach (request()->except(['per_page', 'page']) as $key => $value)
-                            <input type="hidden" name="{{ $key }}" value="{{ $value }}">
-                        @endforeach
-                        <label for="per_page">Show</label>
-                        <select
-                            id="per_page"
-                            name="per_page"
-                            @change="$el.form.submit()"
-                            class="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-2.5 py-1 text-sm text-gray-900 dark:text-white focus:border-[#1968b2] outline-none"
-                        >
-                            @foreach ([10, 20, 50, 100] as $size)
-                                <option value="{{ $size }}" @selected((int) request('per_page', 20) === $size)>{{ $size }}</option>
-                            @endforeach
-                        </select>
-                        <span>entries</span>
-                    </form>
-                @endif
-
-                <div>
-                    {{ $applications->links() }}
                 </div>
             </div>
         </div>
     </div>
 
-    {{-- Reusable Action Modal (Approve / Reject / Revert) --}}
-    <x-ui.modal x-model="modalOpen" max-width="max-w-md">
-        <form :action="currentActionUrl" method="POST" class="p-6 space-y-5">
-            @csrf
-
-            <div class="flex items-start justify-between gap-3">
-                <div>
-                    <h3 class="text-lg font-bold text-gray-900 dark:text-white" x-text="modalTitle"></h3>
-                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                        <span class="font-medium text-gray-800 dark:text-gray-200" x-text="reviewApp.employee"></span>
-                        · <span x-text="reviewApp.leaveType"></span>
-                        (<span x-text="reviewApp.days"></span> <span x-text="reviewApp.days === 1 ? 'day' : 'days'"></span>)
-                    </p>
-                </div>
-
-                <button
-                    type="button"
-                    @click="modalOpen = false"
-                    class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-600 transition"
-                >
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-            </div>
-
-            <div>
-                <label for="review_comments" class="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5">
-                    Review Comments <span class="normal-case font-normal text-gray-400">(optional)</span>
-                </label>
-                <textarea
-                    id="review_comments"
-                    name="review_comments"
-                    rows="3"
-                    x-model="reviewComments"
-                    placeholder="Add a note for the employee..."
-                    class="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/80 px-3.5 py-2.5 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:border-[#1968b2] focus:ring-2 focus:ring-[#1968b2]/20 outline-none transition"
-                ></textarea>
-            </div>
-
-            <div class="flex items-center justify-end gap-2.5 pt-2">
-                <button
-                    type="button"
-                    @click="modalOpen = false"
-                    class="px-4 py-2.5 rounded-xl text-sm font-medium border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition"
-                >
-                    Cancel
-                </button>
-
-                <button
-                    type="submit"
-                    class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white shadow-xs transition cursor-pointer"
-                    :class="submitButtonClass"
-                    x-text="submitLabel"
-                ></button>
-            </div>
-        </form>
-    </x-ui.modal>
 </div>
 
-@pushonce('scripts')
+
+{{-- Alpine Component --}}
 <script>
-    document.addEventListener('alpine:init', () => {
-        Alpine.data('leaveApplicationsPage', ({ employees, selectedEmployeeId, routes }) => ({
-            employees,
-            selectedEmployeeId: selectedEmployeeId || null,
-            employeeOpen: false,
-            employeeQuery: '',
-            modalOpen: false,
-            actionType: 'approve',
-            reviewComments: '',
-            reviewApp: { id: null, employee: '', leaveType: '', days: 0 },
+    function leaveManagement() {
+        return {
+            canManage: @json($canManageLeave ?? true),
 
-            get selectedEmployeeLabel() {
-                if (!this.selectedEmployeeId) return 'All Employees';
-                const match = this.employees.find(e => String(e.id) === String(this.selectedEmployeeId));
-                return match ? `${match.name} (${match.code})` : 'All Employees';
-            },
+            search: '',
+            statusFilter: 'all',
+            typeFilter: 'all',
+            dateFilter: '',
 
-            get filteredEmployees() {
-                const q = this.employeeQuery.trim().toLowerCase();
-                if (!q) return this.employees;
-                return this.employees.filter(e =>
-                    e.name.toLowerCase().includes(q) ||
-                    String(e.code || '').toLowerCase().includes(q)
-                );
-            },
+            showViewModal: false,
+            showActionModal: false,
 
-            toggleEmployeeDropdown() {
-                this.employeeOpen = !this.employeeOpen;
-                if (this.employeeOpen) {
-                    this.$nextTick(() => this.$refs.employeeSearch?.focus());
+            selectedRow: null,
+            actionType: '',
+            actionComments: '',
+
+            applications: [
+                {
+                    id: 1,
+                    employee: 'Shoriful Islam',
+                    designation: 'Software Engineer',
+                    leave_type: 'Casual Leave',
+                    type: 'casual',
+                    start_date: '2026-12-10',
+                    end_date: '2026-12-12',
+                    total_days: 3,
+                    is_half_day: false,
+                    half_day_type: null,
+                    reason: 'Family function and personal work.',
+                    applied_at: '06 Dec 2026',
+                    status: 'pending',
+                    review_comments: '',
+                    typeColor: 'bg-blue-50 text-blue-600'
+                },
+                {
+                    id: 2,
+                    employee: 'Rahim Ahmed',
+                    designation: 'Accountant',
+                    leave_type: 'Sick Leave',
+                    type: 'sick',
+                    start_date: '2026-12-03',
+                    end_date: '2026-12-04',
+                    total_days: 2,
+                    is_half_day: false,
+                    half_day_type: null,
+                    reason: 'Due to physical illness.',
+                    applied_at: '02 Dec 2026',
+                    status: 'approved',
+                    review_comments: 'Approved.',
+                    typeColor: 'bg-rose-50 text-rose-600'
+                },
+                {
+                    id: 3,
+                    employee: 'Nusrat Jahan',
+                    designation: 'HR Executive',
+                    leave_type: 'Annual Leave',
+                    type: 'annual',
+                    start_date: '2026-12-15',
+                    end_date: '2026-12-19',
+                    total_days: 5,
+                    is_half_day: false,
+                    half_day_type: null,
+                    reason: 'Personal vacation.',
+                    applied_at: '01 Dec 2026',
+                    status: 'rejected',
+                    review_comments: 'Insufficient leave balance.',
+                    typeColor: 'bg-purple-50 text-purple-600'
+                },
+                {
+                    id: 4,
+                    employee: 'Karim Hasan',
+                    designation: 'Marketing Executive',
+                    leave_type: 'Casual Leave',
+                    type: 'casual',
+                    start_date: '2026-12-08',
+                    end_date: '2026-12-08',
+                    total_days: 0.5,
+                    is_half_day: true,
+                    half_day_type: 'first_half',
+                    reason: 'Personal work.',
+                    applied_at: '30 Nov 2026',
+                    status: 'pending',
+                    review_comments: '',
+                    typeColor: 'bg-blue-50 text-blue-600'
+                },
+                {
+                    id: 5,
+                    employee: 'Sadia Akter',
+                    designation: 'Admin Officer',
+                    leave_type: 'Earned Leave',
+                    type: 'earned',
+                    start_date: '2026-11-25',
+                    end_date: '2026-11-27',
+                    total_days: 3,
+                    is_half_day: false,
+                    half_day_type: null,
+                    reason: 'Personal vacation.',
+                    applied_at: '20 Nov 2026',
+                    status: 'cancelled',
+                    review_comments: 'Cancelled by employee.',
+                    typeColor: 'bg-amber-50 text-amber-600'
                 }
+            ],
+
+            get filteredRows() {
+                return this.applications.filter(row => {
+
+                    const keyword = this.search.toLowerCase();
+
+                    const matchesSearch =
+                        row.employee.toLowerCase().includes(keyword) ||
+                        row.leave_type.toLowerCase().includes(keyword) ||
+                        row.reason.toLowerCase().includes(keyword) ||
+                        String(row.id).includes(keyword);
+
+                    const matchesStatus =
+                        this.statusFilter === 'all' ||
+                        row.status === this.statusFilter;
+
+                    const matchesType =
+                        this.typeFilter === 'all' ||
+                        row.type === this.typeFilter;
+
+                    const matchesDate =
+                        !this.dateFilter ||
+                        row.start_date === this.dateFilter ||
+                        row.end_date === this.dateFilter;
+
+                    return matchesSearch && matchesStatus && matchesType && matchesDate;
+                });
             },
 
-            selectEmployee(id) {
-                this.selectedEmployeeId = id;
-                this.employeeOpen = false;
-                this.$nextTick(() => this.$refs.filterForm?.submit());
+            get summaryCards() {
+                return [
+                    {
+                        key: 'all',
+                        label: 'Total Applications',
+                        value: this.applications.length,
+                        icon: 'lucide:files',
+                        iconBg: 'bg-blue-50 text-blue-600'
+                    },
+                    {
+                        key: 'pending',
+                        label: 'Pending',
+                        value: this.applications.filter(r => r.status === 'pending').length,
+                        icon: 'lucide:clock',
+                        iconBg: 'bg-amber-50 text-amber-600'
+                    },
+                    {
+                        key: 'approved',
+                        label: 'Approved',
+                        value: this.applications.filter(r => r.status === 'approved').length,
+                        icon: 'lucide:check-circle',
+                        iconBg: 'bg-emerald-50 text-emerald-600'
+                    },
+                    {
+                        key: 'rejected',
+                        label: 'Rejected',
+                        value: this.applications.filter(r => r.status === 'rejected').length,
+                        icon: 'lucide:x-circle',
+                        iconBg: 'bg-red-50 text-red-600'
+                    },
+                    {
+                        key: 'cancelled',
+                        label: 'Cancelled',
+                        value: this.applications.filter(r => r.status === 'cancelled').length,
+                        icon: 'lucide:ban',
+                        iconBg: 'bg-neutral-100 text-neutral-600'
+                    }
+                ];
             },
 
-            openActionModal(type, app) {
-                this.actionType = type;
-                this.reviewApp = app;
-                this.reviewComments = '';
-                this.modalOpen = true;
+            resetFilters() {
+                this.search = '';
+                this.statusFilter = 'all';
+                this.typeFilter = 'all';
+                this.dateFilter = '';
             },
 
-            get currentActionUrl() {
-                if (!this.reviewApp.id) return '#';
-                const map = {
-                    approve: this.routes.approveTemplate,
-                    reject: this.routes.rejectTemplate,
-                    revert: this.routes.revertTemplate,
-                };
-                return (map[this.actionType] || '#').replace(':id', this.reviewApp.id);
+            viewApplication(row) {
+                this.selectedRow = row;
+                this.showViewModal = true;
             },
 
-            get modalTitle() {
-                return {
-                    approve: 'Approve Leave Application',
-                    reject: 'Reject Leave Application',
-                    revert: 'Revert Leave to Pending',
-                }[this.actionType] || 'Confirm Action';
+            openAction(row, action) {
+                this.selectedRow = row;
+                this.actionType = action;
+                this.actionComments = '';
+                this.showActionModal = true;
             },
 
-            get submitLabel() {
-                return {
-                    approve: 'Approve Leave',
-                    reject: 'Reject Leave',
-                    revert: 'Revert to Pending',
-                }[this.actionType] || 'Confirm';
-            },
+            confirmAction() {
+                if (!this.selectedRow) return;
 
-            get submitButtonClass() {
-                return {
-                    approve: 'bg-emerald-600 hover:bg-emerald-700',
-                    reject: 'bg-red-600 hover:bg-red-700',
-                    revert: 'bg-amber-600 hover:bg-amber-700',
-                }[this.actionType] || 'bg-[#1968b2] hover:bg-[#155b9d]';
-            },
-        }));
-    });
+                // UI preview only.
+                // Connect approve/reject/cancel API in the next step.
+                this.selectedRow.status = this.actionType;
+                this.selectedRow.review_comments = this.actionComments;
+
+                this.showActionModal = false;
+                this.selectedRow = null;
+            }
+        };
+    }
 </script>
-@endpushonce
 
-@endsection
-
+    @endsection

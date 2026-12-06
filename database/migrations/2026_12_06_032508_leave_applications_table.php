@@ -14,7 +14,7 @@ return new class extends Migration
 
             // Employee & Leave Type
             $table->foreignId('employee_id')
-                ->constrained('users')
+                ->constrained('employees')
                 ->cascadeOnDelete();
 
             $table->foreignId('leave_type_id')
