@@ -3,6 +3,8 @@
 namespace App\Models\hrm;
 
 use App\Models\CounsellorBooking;
+use App\Models\hrm\Leave\LeaveApplication;
+use App\Models\hrm\Leave\LeaveBalance;
 use App\Models\student\Inquiry;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -121,5 +123,17 @@ class Employee extends Model
 {
     return $this->hasMany(Inquiry::class, 'employee_id');
 }
+
+    // Leave applications submitted by this employee
+    public function leaveApplications(): HasMany
+    {
+        return $this->hasMany(LeaveApplication::class, 'employee_id');
+    }
+
+    // Yearly leave balances for this employee
+    public function leaveBalances(): HasMany
+    {
+        return $this->hasMany(LeaveBalance::class, 'employee_id');
+    }
 
 }

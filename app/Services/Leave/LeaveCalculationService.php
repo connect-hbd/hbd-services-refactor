@@ -2,8 +2,8 @@
 
 namespace App\Services\Leave;
 
+use App\Models\hrm\Employee;
 use App\Models\hrm\Holiday;
-use App\Models\User;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Validation\ValidationException;
@@ -11,10 +11,14 @@ use Illuminate\Validation\ValidationException;
 class LeaveCalculationService
 {
     /**
-     * Calculate payable leave days.
+     * Calculate the payable number of leave days between two dates.
+     *
+     * Weekends and public holidays are excluded. Weekend days that are
+     * "sandwiched" between working leave days are counted as leave days.
+     * A half-day request always counts as 0.5.
      */
     public function calculate(
-        User $user,
+        Employee $employee,
         Carbon $start,
         Carbon $end,
         bool $isHalfDay = false
@@ -26,7 +30,7 @@ class LeaveCalculationService
         }
 
         if ($isHalfDay) {
-            if (!$start->isSameDay($end)) {
+            if (! $start->isSameDay($end)) {
                 throw ValidationException::withMessages([
                     'end_date' => 'Half-day leave must be for a single day.',
                 ]);
@@ -35,52 +39,38 @@ class LeaveCalculationService
             return 0.5;
         }
 
-        $weekendDays = $this->getWeekendDays($user);
-
+        $weekendDays = $this->getWeekendDays($employee);
         $holidays = $this->getHolidayDates($start, $end);
 
-        $workingDays = 0;
-        $sandwichedWeekends = 0;
+        $dates = collect(CarbonPeriod::create($start, $end))->values();
 
-        $period = CarbonPeriod::create($start, $end);
-
-        $dates = collect($period)->values();
-
-        foreach ($dates as $date) {
-            $dateKey = $date->format('Y-m-d');
-
-            $isWeekend = in_array($date->dayOfWeek, $weekendDays);
-            $isHoliday = in_array($dateKey, $holidays);
-
-            if (!$isWeekend && !$isHoliday) {
-                $workingDays++;
-            }
-        }
-
-        // Preserve your original sandwich-weekend rule:
-        // Weekend days between the first and last working leave day
-        // count as leave days.
-        $workingDates = $dates->filter(function ($date) use (
+        $workingDates = $dates->filter(function (Carbon $date) use (
             $weekendDays,
             $holidays
         ) {
-            return !in_array($date->dayOfWeek, $weekendDays)
-                && !in_array($date->format('Y-m-d'), $holidays);
+            return ! in_array($date->dayOfWeek, $weekendDays, true)
+                && ! in_array($date->toDateString(), $holidays, true);
         });
 
         if ($workingDates->isEmpty()) {
-            return 0;
+            return 0.0;
         }
 
+        $workingDays = $workingDates->count();
+
+        // Weekend days between the first and last working day count too.
         $first = $workingDates->first();
         $last = $workingDates->last();
+        $sandwichedWeekends = 0;
 
-        foreach (CarbonPeriod::create(
-            $first->copy()->addDay(),
-            $last->copy()->subDay()
-        ) as $date) {
-            if (in_array($date->dayOfWeek, $weekendDays)) {
-                $sandwichedWeekends++;
+        if ($first->lt($last)) {
+            foreach (CarbonPeriod::create(
+                $first->copy()->addDay(),
+                $last->copy()->subDay()
+            ) as $date) {
+                if (in_array($date->dayOfWeek, $weekendDays, true)) {
+                    $sandwichedWeekends++;
+                }
             }
         }
 
@@ -88,17 +78,17 @@ class LeaveCalculationService
     }
 
     /**
-     * Check if the entire requested period contains weekends only.
+     * Determine whether the whole requested period is weekends only.
      */
     public function isPureWeekendLeave(
+        Employee $employee,
         Carbon $start,
-        Carbon $end,
-        User $user
+        Carbon $end
     ): bool {
-        $weekendDays = $this->getWeekendDays($user);
+        $weekendDays = $this->getWeekendDays($employee);
 
         foreach (CarbonPeriod::create($start, $end) as $date) {
-            if (!in_array($date->dayOfWeek, $weekendDays)) {
+            if (! in_array($date->dayOfWeek, $weekendDays, true)) {
                 return false;
             }
         }
@@ -107,24 +97,24 @@ class LeaveCalculationService
     }
 
     /**
-     * Get employee weekend days.
+     * Resolve the employee's weekend days.
      *
-     * Carbon dayOfWeek:
-     * Sunday = 0
-     * Monday = 1
-     * ...
-     * Saturday = 6
+     * Carbon dayOfWeek: Sunday = 0 ... Saturday = 6.
      */
-    public function getWeekendDays(User $user): array
+    public function getWeekendDays(Employee $employee): array
     {
-        $days = $user->weekend_days;
+        $employment = $employee->relationLoaded('currentEmployment')
+            ? $employee->currentEmployment
+            : $employee->currentEmployment()->first();
+
+        $days = $employment?->weekend_days;
 
         if (is_string($days)) {
             $days = json_decode($days, true);
         }
 
-        if (!is_array($days)) {
-            return [5, 6];
+        if (! is_array($days) || $days === []) {
+            return config('leave.default_weekend_days', [5, 6]);
         }
 
         return array_map('intval', $days);
@@ -133,10 +123,8 @@ class LeaveCalculationService
     /**
      * Get active holiday dates within a range.
      */
-    public function getHolidayDates(
-        Carbon $start,
-        Carbon $end
-    ): array {
+    public function getHolidayDates(Carbon $start, Carbon $end): array
+    {
         return Holiday::query()
             ->active()
             ->where(function ($query) use ($start, $end) {
@@ -150,7 +138,7 @@ class LeaveCalculationService
                 });
             })
             ->get(['date', 'end_date', 'is_multi_day'])
-            ->flatMap(function ($holiday) use ($start, $end) {
+            ->flatMap(function (Holiday $holiday) use ($start, $end) {
                 $holidayStart = Carbon::parse($holiday->date);
                 $holidayEnd = $holiday->is_multi_day && $holiday->end_date
                     ? Carbon::parse($holiday->end_date)
@@ -161,7 +149,7 @@ class LeaveCalculationService
 
                 return collect(
                     CarbonPeriod::create($holidayStart, $holidayEnd)
-                )->map(fn ($date) => $date->toDateString());
+                )->map(fn (Carbon $date) => $date->toDateString());
             })
             ->unique()
             ->values()
@@ -169,22 +157,18 @@ class LeaveCalculationService
     }
 
     /**
-     * Check if requested leave overlaps public holidays.
+     * Check whether a requested period overlaps public holidays.
      */
-    public function hasPublicHoliday(
-        Carbon $start,
-        Carbon $end
-    ): bool {
-        return !empty($this->getHolidayDates($start, $end));
+    public function hasPublicHoliday(Carbon $start, Carbon $end): bool
+    {
+        return ! empty($this->getHolidayDates($start, $end));
     }
 
     /**
-     * Get holiday validation message.
+     * Build a human-readable holiday overlap error message.
      */
-    public function getHolidayErrorMessage(
-        Carbon $start,
-        Carbon $end
-    ): string {
+    public function getHolidayErrorMessage(Carbon $start, Carbon $end): string
+    {
         $holidays = Holiday::query()
             ->active()
             ->where(function ($query) use ($start, $end) {
@@ -199,7 +183,7 @@ class LeaveCalculationService
             })
             ->get();
 
-        $names = $holidays->map(function ($holiday) {
+        $names = $holidays->map(function (Holiday $holiday) {
             if ($holiday->is_multi_day && $holiday->end_date) {
                 return sprintf(
                     '%s (%s - %s)',
@@ -220,13 +204,13 @@ class LeaveCalculationService
     }
 
     /**
-     * Validate maximum consecutive leave days.
+     * Enforce the maximum consecutive leave days.
      */
     public function validateMaximumDays(float $totalDays): void
     {
-        $maximum = (int) setting('max_consecutive_days', 15);
+        $maximum = (int) config('leave.max_consecutive_days', 15);
 
-        if ($totalDays > $maximum) {
+        if ($maximum > 0 && $totalDays > $maximum) {
             throw ValidationException::withMessages([
                 'end_date' => "You cannot apply for more than {$maximum} consecutive working days.",
             ]);

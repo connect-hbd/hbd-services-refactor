@@ -12,7 +12,10 @@
         startDate: @js($startValue),
         endDate: @js($endValue),
     })"
-    x-init="init()"
+    x-init="init();
+        $watch('startDate', value => window.dispatchEvent(new CustomEvent('leave-date-range-changed', { detail: { start: value, end: endDate } })));
+        $watch('endDate', value => window.dispatchEvent(new CustomEvent('leave-date-range-changed', { detail: { start: startDate, end: value } })));"
+    @leave-date-range-reset.window="clear()"
     class="relative w-full"
 >
     @if($label)
@@ -25,7 +28,7 @@
     <button
         type="button"
         @click="openPicker()"
-        class="flex items-center justify-between px-4 py-2.25 text-left   h-10 w-full appearance-none rounded-xl border border-neutral-200/90 bg-white text-sm font-medium text-neutral-700 shadow-xs transition-all duration-150 hover:border-neutral-300 focus:outline-none focus:ring-4 focus:ring-[#1968b2]/15 dark:border-neutral-700/80 dark:bg-neutral-800/90 dark:text-neutral-200 dark:hover:border-neutral-600 dark:focus:border-[#1968b2] "
+        class="flex items-center justify-between px-4 py-2.25 text-left h-10 w-full appearance-none rounded-xl border border-neutral-200/90 bg-white text-[13px] font-medium text-neutral-700 shadow-xs transition-all duration-150 hover:border-neutral-300 focus:outline-none focus:ring-4 focus:ring-[#1968b2]/15 dark:border-neutral-700/80 dark:bg-neutral-800/90 dark:text-neutral-200 dark:hover:border-neutral-600 dark:focus:border-[#1968b2] "
     >
         <div class="flex items-center min-w-0 gap-1">
 
@@ -50,19 +53,7 @@
             ></span>
         </div>
 
-        <svg
-            class="flex-shrink-0 w-4 h-4 ml-3 text-neutral-400"
-            fill="none"
-            viewBox="0 0 24 24"
-        >
-            <path
-                d="m6 9 6 6 6-6"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-            />
-        </svg>
+     
     </button>
 
 

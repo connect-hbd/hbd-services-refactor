@@ -14,10 +14,13 @@ use App\Services\Leave\LeaveApplicationService;
 use App\Services\Leave\LeaveApprovalService;
 use App\Services\Leave\LeaveBalanceService;
 use App\Services\Leave\LeaveCalendarService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 class LeaveApplicationController extends Controller
 {
@@ -30,218 +33,277 @@ class LeaveApplicationController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | Admin: Leave Applications
+    | Admin / HR
     |--------------------------------------------------------------------------
     */
 
-  public function index(Request $request): View
-{
-    
-        
-
-    return view('backend.pages.HR.leaves.index');
-}
-
-    public function show(LeaveApplication $leaveApplication): View
+    public function index(Request $request): View|JsonResponse
     {
-        $leaveApplication->load([
-            'employee',
-            'leaveType',
-            'reviewer',
-            'approvals.user',
-            'approvals.fallbackUser',
+        $user = $request->user();
+
+        $canManage = $this->canManage($user);
+        $canApprove = $this->canApprove($user);
+        $canReject = $this->canReject($user);
+        $canViewAll = $this->canViewAll($user);
+        $canViewOwn = $user->can('leave-application.view-own')
+            || $user->can('leave-application.create');
+
+        abort_unless($canViewAll || $canViewOwn, 403);
+
+        $employee = $user->employee;
+
+        abort_if(
+            ! $canViewAll && ! $employee,
+            403,
+            'No employee profile is linked to your account.'
+        );
+
+        $filters = $request->validate([
+            'status' => ['nullable', 'in:pending,approved,rejected,cancelled'],
+            'employee_id' => ['nullable', 'integer', 'exists:employees,id'],
+            'leave_type_id' => ['nullable', 'integer', 'exists:leave_types,id'],
+            'search' => ['nullable', 'string', 'max:100'],
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $user = Auth::user();
+        if ($canViewAll) {
+            $applications = $this->applicationService->getAdminApplications($filters);
+        } else {
+            $filters['employee_id'] = $employee->id;
+            $applications = $this->applicationService->getEmployeeApplications($employee, $filters);
+        }
 
-        return view('leave.leave-applications.show', [
-            'leaveApplication' => $leaveApplication,
-            'canApprove' => $this->approvalService
-                ->canApprove($leaveApplication, $user),
-            'canRevert' => $this->applicationService
-                ->canRevert($leaveApplication),
+        $rows = collect($applications->items())
+            ->map(fn (LeaveApplication $application) => $this->serializeApplication(
+                $application,
+                $user,
+            ))
+            ->values()
+            ->all();
+
+        $pagination = [
+            'current_page' => $applications->currentPage(),
+            'last_page' => max(1, $applications->lastPage()),
+            'from' => $applications->firstItem() ?? 0,
+            'to' => $applications->lastItem() ?? 0,
+            'total' => $applications->total(),
+        ];
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'data' => $rows,
+                'pagination' => $pagination,
+            ]);
+        }
+
+        $leaveTypes = LeaveType::query()
+            ->active()
+            ->orderBy('name')
+            ->get(['id', 'name', 'slug']);
+
+        return view('backend.pages.HR.leaves.index', [
+            'rows' => $rows,
+            'pagination' => $pagination,
+            'leaveTypes' => $leaveTypes,
+            'filters' => $filters,
+            'canApprove' => $canApprove,
+            'canReject' => $canReject,
+            'canViewAll' => $canViewAll,
+            'canApply' => $user->can('leave-application.create') || $canManage,
         ]);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Employee: Apply for Leave
-    |--------------------------------------------------------------------------
-    */
-
-    public function apply(): View
+    public function create(Request $request): View
     {
-        $user = Auth::user();
+        $user = $request->user();
+        $canManage = $this->canManage($user);
+        $actingEmployee = $user->employee;
 
-        $leaveTypes = LeaveType::query()
-            ->select(['id', 'name', 'max_days_per_year'])
-            ->active()
-            ->orderBy('name')
-            ->get();
+        abort_unless(
+            $user->can('leave-application.create') || $canManage,
+            403
+        );
 
-        $balances = $this->balanceService
-            ->getEmployeeBalances($user);
+        abort_if(
+            ! $canManage && ! $actingEmployee,
+            403,
+            'No employee profile is linked to your account.'
+        );
 
-        return view('leave.leave-applications.apply', compact(
-            'leaveTypes',
-            'balances',
+        return view('backend.pages.HR.leaves.create', $this->formData(
+            $request,
+            null,
+            $actingEmployee,
+            $canManage
         ));
     }
 
-    public function store(
-        LeaveApplicationRequest $request
-    ): RedirectResponse {
-        $this->applicationService->submit(
-            $request->user(),
+    public function store(LeaveApplicationRequest $request): RedirectResponse
+    {
+        abort_unless(
+            $request->user()->can('leave-application.create') || $this->canManage($request->user()),
+            403
+        );
+
+        $employee = $this->resolveEmployeeForWrite($request);
+
+        $application = $this->applicationService->submit(
+            $employee,
             $request->validated(),
             $request->file('attachment'),
         );
 
         return redirect()
-            ->route('leaves.my')
-            ->with('success', 'Leave application submitted successfully! Awaiting approval.');
+            ->route('role.leave-applications.show', [
+                'role' => $request->route('role'),
+                'leaveApplication' => $application->id,
+            ])
+            ->with('success', 'Leave application submitted successfully. Awaiting approval.');
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Employee: My Leave History
-    |--------------------------------------------------------------------------
-    */
-
-    public function myLeaves(Request $request): View
+    public function show(Request $request, string $role, LeaveApplication $leaveApplication): View
     {
-        $filters = $request->validate([
-            'month' => ['nullable', 'integer', 'between:1,12'],
-            'year' => ['nullable', 'integer', 'min:2000', 'max:2100'],
-            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
-        ]);
-
         $user = $request->user();
 
-        $month = $filters['month'] ?? now()->month;
-        $year = $filters['year'] ?? now()->year;
-
-        $applications = $user->leaveApplications()
-            ->with('leaveType')
-            ->whereYear('start_date', $year)
-            ->whereMonth('start_date', $month)
-            ->latest()
-            ->paginate($filters['per_page'] ?? 10)
-            ->withQueryString();
-
-        $availableYears = $user->leaveApplications()
-            ->selectRaw('YEAR(start_date) as year')
-            ->distinct()
-            ->orderByDesc('year')
-            ->pluck('year');
-
-        $availableYears = $availableYears
-            ->push(now()->year)
-            ->unique()
-            ->sortDesc()
-            ->values();
-
-        return view('leave.leave-applications.my-leaves', compact(
-            'applications',
-            'month',
-            'year',
-            'availableYears',
-        ));
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Employee: Leave Balance
-    |--------------------------------------------------------------------------
-    */
-
-    public function balance(): View
-    {
-        $balances = $this->balanceService
-            ->getEmployeeBalances(Auth::user());
-
-        return view('employee.dashboard', compact('balances'));
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Approver: Pending Applications
-    |--------------------------------------------------------------------------
-    */
-
-    public function approvals(Request $request): View
-    {
-        $filters = $request->validate([
-            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        $leaveApplication->load([
+            'employee.currentEmployment.designation',
+            'employee.user',
+            'leaveType',
+            'reviewer',
         ]);
 
-        $applications = $this->approvalService
-            ->getPendingApplications($request->user())
-            ->paginate($filters['per_page'] ?? 10)
-            ->withQueryString();
-
-        return view('leave.leave-applications.approvals', compact(
-            'applications',
-        ));
-    }
-
-    public function showApproval(
-        LeaveApplication $leaveApplication
-    ): View {
-        $user = Auth::user();
+        $isOwner = $this->isOwnApplication($user, $leaveApplication);
+        $canViewOwn = $user->can('leave-application.view-own')
+            || $user->can('leave-application.create');
 
         abort_unless(
-            $this->approvalService->isInWorkflow($leaveApplication, $user),
-            403,
-            'You are not authorized to view this approval request.'
+            ($isOwner && $canViewOwn) || $this->canViewAll($user),
+            403
         );
 
-        $leaveApplication->load([
-            'employee',
-            'leaveType',
-            'approvals.user',
-            'approvals.fallbackUser',
-            'approvals.actor',
-        ]);
-
-        return view('leave.leave-applications.show-approval', [
+        return view('backend.pages.HR.leaves.show', [
             'leaveApplication' => $leaveApplication,
-            'canApprove' => $this->approvalService
-                ->canApprove($leaveApplication, $user),
+            'isOwner' => $isOwner,
+            'canApprove' => $leaveApplication->isPending() && $this->approvalService->canApprove($user),
+            'canReject' => $leaveApplication->isPending() && $this->approvalService->canReject($user),
+            'canRevert' => $this->applicationService->canRevert($leaveApplication),
+            'canManage' => $this->canManage($user),
         ]);
     }
 
-    public function processApprovalAction(
-        Request $request,
+    public function edit(Request $request, string $role, LeaveApplication $leaveApplication): View
+    {
+        $user = $request->user();
+
+        abort_unless($leaveApplication->isPending(), 403, 'Only pending applications can be edited.');
+        abort_unless(
+            $this->canEdit($user, $leaveApplication),
+            403
+        );
+
+        $leaveApplication->load(['employee', 'leaveType']);
+
+        return view('backend.pages.HR.leaves.edit', $this->formData(
+            $request,
+            $leaveApplication,
+            $leaveApplication->employee,
+            $this->canManage($user)
+        ));
+    }
+
+    public function update(
+        LeaveApplicationRequest $request,
+        string $role,
         LeaveApplication $leaveApplication
     ): RedirectResponse {
-        $validated = $request->validate([
-            'action' => ['required', 'in:approve,reject'],
-            'comments' => ['nullable', 'string', 'max:1000'],
-        ]);
+        $user = $request->user();
 
-        $this->applicationService->processWorkflowAction(
+        abort_unless($leaveApplication->isPending(), 403, 'Only pending applications can be edited.');
+        abort_unless(
+            $this->canEdit($user, $leaveApplication),
+            403
+        );
+
+        $this->applicationService->update(
             $leaveApplication,
-            $request->user(),
-            $validated['action'],
-            $validated['comments'] ?? null,
+            $request->validated(),
+            $request->file('attachment'),
         );
 
         return redirect()
-            ->route('leaves.approvals')
-            ->with('success', 'Approval action recorded successfully.');
+            ->route('role.leave-applications.show', [
+                'role' => $request->route('role'),
+                'leaveApplication' => $leaveApplication->id,
+            ])
+            ->with('success', 'Leave application updated successfully.');
+    }
+
+    public function destroy(Request $request, string $role, LeaveApplication $leaveApplication): RedirectResponse
+    {
+        $user = $request->user();
+
+        $canDeleteOwn = $this->isOwnApplication($user, $leaveApplication)
+            && $user->can('leave-application.delete');
+
+        abort_unless($canDeleteOwn || $this->canManage($user), 403);
+
+        $this->applicationService->destroyApplication($leaveApplication);
+
+        return redirect(role_route('role.leave-applications.index'))
+            ->with('success', 'Leave application deleted successfully.');
     }
 
     /*
     |--------------------------------------------------------------------------
-    | Admin: Approve / Reject
+    | Employee self-service
     |--------------------------------------------------------------------------
     */
 
-    public function approve(
-        Request $request,
-        LeaveApplication $leaveApplication
-    ): RedirectResponse {
+    public function balance(Request $request): View
+    {
+        $employee = $this->currentEmployee($request->user());
+
+        $year = (int) $request->input('year', now()->year);
+
+        $balances = $this->balanceService
+            ->getBalancesForEmployee($employee, $year);
+
+        return view('backend.pages.HR.leaves.balance', [
+            'balances' => $balances,
+            'employee' => $employee,
+            'year' => $year,
+        ]);
+    }
+
+    public function cancel(Request $request, string $role, LeaveApplication $leaveApplication): RedirectResponse
+    {
+        $user = $request->user();
+
+        abort_unless(
+            $user->can('leave-application.cancel') || $this->canManage($user),
+            403
+        );
+
+        $this->applicationService->cancel(
+            $leaveApplication,
+            $this->currentEmployee($user),
+        );
+
+        return back()->with('success', 'Leave application cancelled successfully.');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Approval actions
+    |--------------------------------------------------------------------------
+    */
+
+    public function approve(Request $request, string $role, LeaveApplication $leaveApplication): RedirectResponse
+    {
+        abort_unless($this->canApprove($request->user()), 403);
+
         $validated = $request->validate([
             'review_comments' => ['nullable', 'string', 'max:1000'],
         ]);
@@ -252,15 +314,13 @@ class LeaveApplicationController extends Controller
             $validated['review_comments'] ?? null,
         );
 
-        return redirect()
-            ->route('role.leave-applications.index', ['role' => $request->route('role')])
-            ->with('success', 'Leave application approved successfully.');
+        return back()->with('success', 'Leave application approved successfully.');
     }
 
-    public function reject(
-        Request $request,
-        LeaveApplication $leaveApplication
-    ): RedirectResponse {
+    public function reject(Request $request, string $role, LeaveApplication $leaveApplication): RedirectResponse
+    {
+        abort_unless($this->canReject($request->user()), 403);
+
         $validated = $request->validate([
             'review_comments' => ['required', 'string', 'max:1000'],
         ]);
@@ -271,56 +331,84 @@ class LeaveApplicationController extends Controller
             $validated['review_comments'],
         );
 
-        return redirect()
-            ->route('role.leave-applications.index', ['role' => $request->route('role')])
-            ->with('success', 'Leave application rejected successfully.');
+        return back()->with('success', 'Leave application rejected successfully.');
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Employee: Cancel Application
-    |--------------------------------------------------------------------------
-    */
+    public function revert(Request $request, string $role, LeaveApplication $leaveApplication): RedirectResponse
+    {
+        abort_unless($this->canReview($request->user()), 403);
 
-    public function cancel(
-        LeaveApplication $leaveApplication
-    ): RedirectResponse {
-        $this->applicationService->cancel(
-            $leaveApplication,
-            Auth::user(),
-        );
-
-        return back()->with(
-            'success',
-            'Leave application cancelled successfully.'
-        );
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Admin: Revert Approved Leave
-    |--------------------------------------------------------------------------
-    */
-
-    public function revert(
-        LeaveApplication $leaveApplication
-    ): RedirectResponse {
         $this->applicationService->revert($leaveApplication);
 
+        return back()->with('success', 'Leave reverted to pending successfully.');
+    }
+
+    public function bulkAction(Request $request): RedirectResponse
+    {
+        abort_unless($this->canReview($request->user()), 403);
+
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:leave_applications,id'],
+            'action' => ['required', 'in:approve,reject'],
+            'review_comments' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $comments = $validated['review_comments'] ?? null;
+        $succeeded = 0;
+
+        $applications = LeaveApplication::query()
+            ->whereIn('id', $validated['ids'])
+            ->pending()
+            ->get();
+
+        foreach ($applications as $application) {
+            try {
+                if ($validated['action'] === 'approve') {
+                    $this->applicationService->approve(
+                        $application,
+                        $request->user(),
+                        $comments,
+                    );
+                } else {
+                    $this->applicationService->reject(
+                        $application,
+                        $request->user(),
+                        $comments ?: 'Bulk rejection',
+                    );
+                }
+
+                $succeeded++;
+            } catch (ValidationException) {
+                continue;
+            } catch (Throwable) {
+                continue;
+            }
+        }
+
         return back()->with(
             'success',
-            'Leave reverted to pending successfully.'
+            "{$succeeded} leave application(s) processed successfully."
         );
     }
 
     /*
     |--------------------------------------------------------------------------
-    | Admin: Leave Calendar
+    | Calendar
     |--------------------------------------------------------------------------
     */
 
-    public function calendar(Request $request): View|\Illuminate\Http\JsonResponse
+    public function calendar(Request $request): View|JsonResponse
     {
+        $user = $request->user();
+
+        abort_unless(
+            $user->can('leave-application.list')
+                || $this->canManage($user)
+                || $this->canApprove($user),
+            403
+        );
+
         $filters = $request->validate([
             'department_id' => ['nullable', 'integer', 'exists:departments,id'],
             'team_id' => ['nullable', 'integer', 'exists:teams,id'],
@@ -329,25 +417,19 @@ class LeaveApplicationController extends Controller
         ]);
 
         $departments = Department::query()
-            ->select(['id', 'name'])
             ->where('is_active', true)
             ->orderBy('name')
-            ->get();
+            ->get(['id', 'name']);
 
         $teams = Team::query()
-            ->select(['id', 'name'])
             ->when(
-                !empty($filters['department_id']),
-                fn($query) => $query->where(
-                    'department_id',
-                    $filters['department_id']
-                )
+                ! empty($filters['department_id']),
+                fn ($query) => $query->where('department_id', $filters['department_id'])
             )
             ->orderBy('name')
-            ->get();
+            ->get(['id', 'name', 'department_id']);
 
-        $leaves = $this->calendarService
-            ->getCalendarLeaves($filters);
+        $leaves = $this->calendarService->getCalendarLeaves($filters);
 
         if ($request->ajax()) {
             return response()->json([
@@ -356,10 +438,162 @@ class LeaveApplicationController extends Controller
             ]);
         }
 
-        return view('leave.leave-applications.calendar', compact(
-            'leaves',
-            'departments',
-            'teams',
-        ));
+        return view('backend.pages.HR.leaves.calendar', [
+            'leaves' => $leaves,
+            'departments' => $departments,
+            'teams' => $teams,
+            'filters' => $filters,
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Helpers
+    |--------------------------------------------------------------------------
+    */
+
+    protected function formData(
+        Request $request,
+        ?LeaveApplication $application,
+        ?Employee $balanceEmployee,
+        bool $canManage
+    ): array {
+        $actingEmployee = $request->user()->employee;
+
+        $balances = $balanceEmployee
+            ? $this->balanceService->getBalancesForEmployee(
+                $balanceEmployee,
+                $application?->start_date?->year ?? now()->year
+            )
+            : collect();
+
+        $employees = $canManage
+            ? Employee::query()->orderBy('first_name')->get(['id', 'first_name', 'last_name'])
+            : collect();
+
+        return [
+            'application' => $application,
+            'leaveTypes' => LeaveType::query()->active()->orderBy('name')->get(),
+            'balances' => $balances,
+            'employees' => $employees,
+            'actingEmployee' => $actingEmployee,
+            'canManage' => $canManage,
+        ];
+    }
+
+    protected function resolveEmployeeForWrite(Request $request): Employee
+    {
+        if ($this->canManage($request->user()) && $request->filled('employee_id')) {
+            return Employee::query()->findOrFail($request->input('employee_id'));
+        }
+
+        return $this->currentEmployee($request->user());
+    }
+
+    protected function currentEmployee(User $user): Employee
+    {
+        return $user->employee
+            ?? abort(403, 'No employee profile is linked to your account.');
+    }
+
+    protected function isOwnApplication(User $user, LeaveApplication $application): bool
+    {
+        return $user->employee !== null
+            && (int) $user->employee->id === (int) $application->employee_id;
+    }
+
+    protected function canEdit(User $user, LeaveApplication $application): bool
+    {
+        $isOwner = $this->isOwnApplication($user, $application);
+
+        return ($isOwner && $user->can('leave-application.create'))
+            || $this->canManage($user);
+    }
+
+    protected function canManage(User $user): bool
+    {
+        return $user->can('leave-application.manage');
+    }
+
+    protected function canViewAll(User $user): bool
+    {
+        return $this->canManage($user)
+            || $this->canReview($user)
+            || $user->can('leave-application.list')
+            || $user->can('leave-application.view');
+    }
+
+    protected function canReview(User $user): bool
+    {
+        return $this->canApprove($user) || $this->canReject($user);
+    }
+
+    protected function canApprove(User $user): bool
+    {
+        return $user->can('leave-application.approve')
+            || $user->can('leave-application.manage');
+    }
+
+    protected function canReject(User $user): bool
+    {
+        return $user->can('leave-application.reject')
+            || $user->can('leave-application.manage');
+    }
+
+    protected function serializeApplication(
+        LeaveApplication $application,
+        User $user
+    ): array {
+        $slug = $application->leaveType?->slug
+            ?: Str::slug((string) $application->leaveType?->name);
+
+        $isOwner = $this->isOwnApplication($user, $application);
+
+        return [
+            'id' => $application->id,
+            'employee' => $application->employee?->full_name ?? '—',
+            'designation' => $application->employee?->currentEmployment?->designation?->name ?? '—',
+            'leave_type' => $application->leaveType?->name ?? '—',
+            'type' => (string) $application->leave_type_id,
+            'typeColor' => $this->typeColor($slug),
+            'start_date' => $application->start_date?->format('d M Y') ?? '—',
+            'end_date' => $application->end_date?->format('d M Y') ?? '—',
+            'total_days' => $this->formatDays((float) $application->total_days),
+            'is_half_day' => (bool) $application->is_half_day,
+            'half_day_type' => $application->half_day_type,
+            'reason' => $application->reason,
+            'applied_at' => $application->applied_at?->format('d M Y') ?? '—',
+            'status' => $application->status,
+            'review_comments' => $application->review_comments,
+            'can_cancel' => $isOwner
+                && $application->isPending()
+                && ($user->can('leave-application.cancel') || $this->canManage($user)),
+            'approve_url' => role_route('role.leave-applications.approve', [
+                'leaveApplication' => $application->id,
+            ]),
+            'reject_url' => role_route('role.leave-applications.reject', [
+                'leaveApplication' => $application->id,
+            ]),
+            'cancel_url' => role_route('role.leave-applications.cancel', [
+                'leaveApplication' => $application->id,
+            ]),
+        ];
+    }
+
+    protected function typeColor(?string $slug): string
+    {
+        return [
+            'casual' => 'bg-blue-50 text-blue-600',
+            'sick' => 'bg-rose-50 text-rose-600',
+            'annual' => 'bg-purple-50 text-purple-600',
+            'earned' => 'bg-amber-50 text-amber-600',
+            'maternity' => 'bg-pink-50 text-pink-600',
+            'unpaid' => 'bg-neutral-100 text-neutral-600',
+        ][$slug] ?? 'bg-slate-50 text-slate-600';
+    }
+
+    protected function formatDays(float $days): string
+    {
+        return rtrim(rtrim(number_format($days, 2, '.', ''), '0'), '.');
     }
 }

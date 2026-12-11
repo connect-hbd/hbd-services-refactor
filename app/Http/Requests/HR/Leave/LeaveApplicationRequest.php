@@ -16,6 +16,12 @@ class LeaveApplicationRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'employee_id' => [
+                'nullable',
+                'integer',
+                'exists:employees,id',
+            ],
+
             'leave_type_id' => [
                 'required',
                 'integer',
@@ -79,12 +85,23 @@ class LeaveApplicationRequest extends FormRequest
             }
 
             if (
-                !$this->boolean('is_half_day') &&
+                ! $this->boolean('is_half_day') &&
                 $this->filled('half_day_type')
             ) {
                 $validator->errors()->add(
                     'half_day_type',
                     'Half-day type is not required for full-day leave.'
+                );
+            }
+
+            if (
+                $this->isMethod('post') &&
+                $this->user()?->can('leave-application.manage') &&
+                ! $this->filled('employee_id')
+            ) {
+                $validator->errors()->add(
+                    'employee_id',
+                    'Please select the employee this leave is for.'
                 );
             }
         });
@@ -115,6 +132,7 @@ class LeaveApplicationRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'employee_id' => 'employee',
             'leave_type_id' => 'leave type',
             'start_date' => 'start date',
             'end_date' => 'end date',

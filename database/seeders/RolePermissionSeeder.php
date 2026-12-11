@@ -243,10 +243,14 @@ class RolePermissionSeeder extends Seeder
             //leave applications
             'leave-application.list',
             'leave-application.view',
-            'leave-application.approve',
-            'leave-application.reject',
+            'leave-application.calendar',
+            'leave-application.create',            
+            'leave-application.delete',
             'leave-application.cancel',
             'leave-application.manage',
+            'leave-application.approve',
+            'leave-application.reject',            
+            
 
             //leave balances
             'leave-balance.list',
@@ -305,7 +309,7 @@ class RolePermissionSeeder extends Seeder
         $defaultRole->syncPermissions(['dashboard.view']);
         $studentRole->syncPermissions([]);
         // $counsellorRole->syncPermissions([]);
-        $employeeRole->syncPermissions([]);
+       $employeeRole->syncPermissions([]);
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }

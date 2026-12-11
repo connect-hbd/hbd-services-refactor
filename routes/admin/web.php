@@ -162,11 +162,15 @@ Route::prefix('{role}')
         Route::resource('leave-types', LeaveTypeController::class);
 
         // leave applications
+        Route::post('leave-applications/bulk', [LeaveApplicationController::class, 'bulkAction'])->name('leave-applications.bulk');
         Route::post('leave-applications/{leaveApplication}/approve', [LeaveApplicationController::class, 'approve'])->name('leave-applications.approve');
         Route::post('leave-applications/{leaveApplication}/reject', [LeaveApplicationController::class, 'reject'])->name('leave-applications.reject');
         Route::post('leave-applications/{leaveApplication}/revert', [LeaveApplicationController::class, 'revert'])->name('leave-applications.revert');
+        Route::post('leave-applications/{leaveApplication}/cancel', [LeaveApplicationController::class, 'cancel'])->name('leave-applications.cancel');
+        Route::get('leaves/balance', [LeaveApplicationController::class, 'balance'])->name('leaves.balance');
         Route::get('leaves/calendar', [LeaveApplicationController::class, 'calendar'])->name('leaves.calendar');
-        Route::resource('leave-applications', LeaveApplicationController::class);
+        Route::resource('leave-applications', LeaveApplicationController::class)
+            ->parameters(['leave-applications' => 'leaveApplication']);
 
         //notices
          Route::resource('notices', NoticeController::class);

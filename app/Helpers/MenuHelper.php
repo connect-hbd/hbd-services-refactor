@@ -275,7 +275,7 @@ class MenuHelper
                 'icon' => 'leave',
                 'subItems' => [
                     [
-                        'name' => 'Leaves',
+                        'name' => 'Leave Types',
                         'route' => 'role.leave-types.index',
                         'permission' => 'leave-type.list',
                     ],
@@ -283,8 +283,12 @@ class MenuHelper
                         'name' => 'Leave Applications',
                         'route' => 'role.leave-applications.index',
                         'permission' => 'leave-application.list',
+                    ],                    
+                    [
+                        'name' => 'Leave Calendar',
+                        'route' => 'role.leaves.calendar',
+                        'permission' => 'leave-application.calendar',
                     ],
-
                 ],
             ],
 
@@ -349,11 +353,15 @@ class MenuHelper
                 return null;
             }
 
+            // if (($item['requires_employee'] ?? false) && ! $user->employee) {
+            //     return null;
+            // }
+
             if (isset($item['subItems'])) {
                 $item['subItems'] = self::visibleItems($item['subItems']);
 
                 return count($item['subItems']) > 0 ? $item : null;
-            }
+            }           
 
             if (! isset($item['permission']) || $user->can($item['permission'])) {
                 return $item;

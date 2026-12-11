@@ -2,36 +2,54 @@
 
 namespace App\Services\Leave;
 
-use App\Models\hrm\LeaveType;
+use App\Models\hrm\Employee;
 use App\Models\hrm\Leave\LeaveApplication;
 use App\Models\hrm\Leave\LeaveBalance;
-use App\Models\User;
+use App\Models\hrm\LeaveType;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class LeaveBalanceService
 {
     /**
-     * Get employee leave balances.
+     * Return a balance row for every active leave type for the given year.
+     * Rows are created on demand so newly configured leave types appear.
      */
-    public function getEmployeeBalances(
-        User $user,
+    public function getBalancesForEmployee(
+        Employee $employee,
         ?int $year = null
-    ) {
-        return $user->getDynamicLeaveBalances($year ?? now()->year);
+    ): Collection {
+        $year ??= (int) now()->year;
+
+        return LeaveType::query()
+            ->active()
+            ->orderBy('name')
+            ->get()
+            ->map(function (LeaveType $leaveType) use ($employee, $year) {
+                $balance = $this->getOrCreateBalance(
+                    $employee,
+                    $leaveType,
+                    $year
+                );
+
+                $balance->setRelation('leaveType', $leaveType);
+
+                return $balance;
+            });
     }
 
     /**
-     * Get or create an employee leave balance.
+     * Get or create an employee leave balance row.
      */
     public function getOrCreateBalance(
-        User $user,
+        Employee $employee,
         LeaveType $leaveType,
         int $year
     ): LeaveBalance {
         return LeaveBalance::firstOrCreate(
             [
-                'employee_id' => $user->id,
+                'employee_id' => $employee->id,
                 'leave_type_id' => $leaveType->id,
                 'year' => $year,
             ],
@@ -44,137 +62,132 @@ class LeaveBalanceService
     }
 
     /**
-     * Reserve leave balance when application is submitted.
+     * Reserve balance when an application is submitted.
      */
-    public function reserve(
-        LeaveApplication $application
-    ): void {
+    public function reserve(LeaveApplication $application): void
+    {
         DB::transaction(function () use ($application) {
             $application->loadMissing('leaveType');
 
-            if (!$application->leaveType?->is_paid) {
+            if (! $this->requiresBalance($application)) {
                 return;
             }
 
             $balance = $this->getLockedBalance($application);
-
             $days = (float) $application->total_days;
 
-            $available = (float) $balance->total_allocated
-                - (float) $balance->used
-                - (float) $balance->pending;
-
-            if ($days > $available) {
+            if ($days > $balance->available) {
                 throw ValidationException::withMessages([
-                    'leave_type_id' => "Insufficient leave balance. Available: {$available} days.",
+                    'leave_type_id' => 'Insufficient leave balance. Available: '
+                        . number_format($balance->available, 2)
+                        . ' days.',
                 ]);
             }
 
-            $balance->pending = (float) $balance->pending + $days;
+            $balance->pending = round((float) $balance->pending + $days, 2);
             $balance->save();
         });
     }
 
     /**
-     * Move pending balance to used after final approval.
+     * Move reserved days to used after final approval.
      */
-    public function approve(
-        LeaveApplication $application
-    ): void {
+    public function approve(LeaveApplication $application): void
+    {
         DB::transaction(function () use ($application) {
             $application->loadMissing('leaveType');
 
-            if (!$application->leaveType?->is_paid) {
+            if (! $this->requiresBalance($application)) {
                 return;
             }
 
             $balance = $this->getLockedBalance($application);
-
             $days = (float) $application->total_days;
 
-            if ((float) $balance->pending < $days) {
-                throw ValidationException::withMessages([
-                    'leave_type_id' => 'Pending leave balance is insufficient for approval.',
-                ]);
-            }
-
-            $balance->pending = (float) $balance->pending - $days;
-            $balance->used = (float) $balance->used + $days;
-
+            $balance->pending = max(0, round((float) $balance->pending - $days, 2));
+            $balance->used = round((float) $balance->used + $days, 2);
             $balance->save();
         });
     }
 
     /**
-     * Restore pending balance after rejection/cancellation.
+     * Release reserved days after rejection or cancellation.
      */
-    public function release(
-        LeaveApplication $application
-    ): void {
+    public function release(LeaveApplication $application): void
+    {
         DB::transaction(function () use ($application) {
             $application->loadMissing('leaveType');
 
-            if (!$application->leaveType?->is_paid) {
+            if (! $this->requiresBalance($application)) {
                 return;
             }
 
             $balance = $this->getLockedBalance($application);
-
             $days = (float) $application->total_days;
 
-            if ((float) $balance->pending < $days) {
-                throw ValidationException::withMessages([
-                    'leave_type_id' => 'Cannot release leave balance: pending balance is insufficient.',
-                ]);
-            }
-
-            $balance->pending = (float) $balance->pending - $days;
-
+            $balance->pending = max(0, round((float) $balance->pending - $days, 2));
             $balance->save();
         });
     }
 
     /**
-     * Move used balance back to pending after reverting approval.
+     * Move used days back to pending when an approved leave is reverted.
      */
-    public function revert(
-        LeaveApplication $application
-    ): void {
+    public function revert(LeaveApplication $application): void
+    {
         DB::transaction(function () use ($application) {
             $application->loadMissing('leaveType');
 
-            if (!$application->leaveType?->is_paid) {
+            if (! $this->requiresBalance($application)) {
                 return;
             }
 
             $balance = $this->getLockedBalance($application);
-
             $days = (float) $application->total_days;
 
-            if ((float) $balance->used < $days) {
-                throw ValidationException::withMessages([
-                    'leave_type_id' => 'Used leave balance is insufficient for reverting.',
-                ]);
-            }
-
-            $balance->used = (float) $balance->used - $days;
-            $balance->pending = (float) $balance->pending + $days;
-
+            $balance->used = max(0, round((float) $balance->used - $days, 2));
+            $balance->pending = round((float) $balance->pending + $days, 2);
             $balance->save();
         });
     }
 
     /**
-     * Lock balance record for concurrent operations.
+     * Check whether an employee has enough remaining balance.
+     */
+    public function hasSufficientBalance(
+        Employee $employee,
+        LeaveType $leaveType,
+        float $days,
+        int $year
+    ): bool {
+        if (! $leaveType->is_paid) {
+            return true;
+        }
+
+        $balance = $this->getOrCreateBalance($employee, $leaveType, $year);
+
+        return $days <= $balance->available;
+    }
+
+    /**
+     * Only paid leave types consume balance.
+     */
+    protected function requiresBalance(LeaveApplication $application): bool
+    {
+        return (bool) $application->leaveType?->is_paid;
+    }
+
+    /**
+     * Lock the balance row for concurrent balance updates.
      */
     protected function getLockedBalance(
         LeaveApplication $application
     ): LeaveBalance {
-        $leaveType = $application->leaveType;
+        $application->loadMissing(['leaveType', 'employee']);
 
         $balance = $this->getOrCreateBalance(
             $application->employee,
-            $leaveType,
+            $application->leaveType,
             $application->start_date->year
         );
 
@@ -182,31 +195,5 @@ class LeaveBalanceService
             ->whereKey($balance->id)
             ->lockForUpdate()
             ->firstOrFail();
-    }
-
-    /**
-     * Check available leave balance.
-     */
-    public function hasSufficientBalance(
-        User $user,
-        LeaveType $leaveType,
-        float $days,
-        int $year
-    ): bool {
-        if (!$leaveType->is_paid) {
-            return true;
-        }
-
-        $balance = $this->getOrCreateBalance(
-            $user,
-            $leaveType,
-            $year
-        );
-
-        $available = (float) $balance->total_allocated
-            - (float) $balance->used
-            - (float) $balance->pending;
-
-        return $days <= $available;
     }
 }
