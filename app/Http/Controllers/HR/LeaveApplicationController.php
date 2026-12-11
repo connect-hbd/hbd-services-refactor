@@ -24,12 +24,7 @@ use Throwable;
 
 class LeaveApplicationController extends Controller
 {
-    public function __construct(
-        protected LeaveApplicationService $applicationService,
-        protected LeaveApprovalService $approvalService,
-        protected LeaveBalanceService $balanceService,
-        protected LeaveCalendarService $calendarService,
-    ) {}
+    public function __construct(protected LeaveApplicationService $applicationService, protected LeaveApprovalService $approvalService, protected LeaveBalanceService $balanceService, protected LeaveCalendarService $calendarService) {}
 
     /*
     |--------------------------------------------------------------------------
@@ -45,18 +40,13 @@ class LeaveApplicationController extends Controller
         $canApprove = $this->canApprove($user);
         $canReject = $this->canReject($user);
         $canViewAll = $this->canViewAll($user);
-        $canViewOwn = $user->can('leave-application.view-own')
-            || $user->can('leave-application.create');
+        $canViewOwn = $user->can('leave-application.view-own') || $user->can('leave-application.create');
 
         abort_unless($canViewAll || $canViewOwn, 403);
 
         $employee = $user->employee;
 
-        abort_if(
-            ! $canViewAll && ! $employee,
-            403,
-            'No employee profile is linked to your account.'
-        );
+        abort_if(!$canViewAll && !$employee, 403, 'No employee profile is linked to your account.');
 
         $filters = $request->validate([
             'status' => ['nullable', 'in:pending,approved,rejected,cancelled'],
@@ -75,13 +65,7 @@ class LeaveApplicationController extends Controller
             $applications = $this->applicationService->getEmployeeApplications($employee, $filters);
         }
 
-        $rows = collect($applications->items())
-            ->map(fn (LeaveApplication $application) => $this->serializeApplication(
-                $application,
-                $user,
-            ))
-            ->values()
-            ->all();
+        $rows = collect($applications->items())->map(fn(LeaveApplication $application) => $this->serializeApplication($application, $user))->values()->all();
 
         $pagination = [
             'current_page' => $applications->currentPage(),
@@ -121,39 +105,20 @@ class LeaveApplicationController extends Controller
         $canManage = $this->canManage($user);
         $actingEmployee = $user->employee;
 
-        abort_unless(
-            $user->can('leave-application.create') || $canManage,
-            403
-        );
+        abort_unless($user->can('leave-application.create') || $canManage, 403);
 
-        abort_if(
-            ! $canManage && ! $actingEmployee,
-            403,
-            'No employee profile is linked to your account.'
-        );
+        abort_if(!$canManage && !$actingEmployee, 403, 'No employee profile is linked to your account.');
 
-        return view('backend.pages.HR.leaves.create', $this->formData(
-            $request,
-            null,
-            $actingEmployee,
-            $canManage
-        ));
+        return view('backend.pages.HR.leaves.create', $this->formData($request, null, $actingEmployee, $canManage));
     }
 
     public function store(LeaveApplicationRequest $request): RedirectResponse
     {
-        abort_unless(
-            $request->user()->can('leave-application.create') || $this->canManage($request->user()),
-            403
-        );
+        abort_unless($request->user()->can('leave-application.create') || $this->canManage($request->user()), 403);
 
         $employee = $this->resolveEmployeeForWrite($request);
 
-        $application = $this->applicationService->submit(
-            $employee,
-            $request->validated(),
-            $request->file('attachment'),
-        );
+        $application = $this->applicationService->submit($employee, $request->validated(), $request->file('attachment'));
 
         return redirect()
             ->route('role.leave-applications.show', [
@@ -167,21 +132,12 @@ class LeaveApplicationController extends Controller
     {
         $user = $request->user();
 
-        $leaveApplication->load([
-            'employee.currentEmployment.designation',
-            'employee.user',
-            'leaveType',
-            'reviewer',
-        ]);
+        $leaveApplication->load(['employee.currentEmployment.designation', 'employee.user', 'leaveType', 'reviewer']);
 
         $isOwner = $this->isOwnApplication($user, $leaveApplication);
-        $canViewOwn = $user->can('leave-application.view-own')
-            || $user->can('leave-application.create');
+        $canViewOwn = $user->can('leave-application.view-own') || $user->can('leave-application.create');
 
-        abort_unless(
-            ($isOwner && $canViewOwn) || $this->canViewAll($user),
-            403
-        );
+        abort_unless(($isOwner && $canViewOwn) || $this->canViewAll($user), 403);
 
         return view('backend.pages.HR.leaves.show', [
             'leaveApplication' => $leaveApplication,
@@ -198,39 +154,21 @@ class LeaveApplicationController extends Controller
         $user = $request->user();
 
         abort_unless($leaveApplication->isPending(), 403, 'Only pending applications can be edited.');
-        abort_unless(
-            $this->canEdit($user, $leaveApplication),
-            403
-        );
+        abort_unless($this->canEdit($user, $leaveApplication), 403);
 
         $leaveApplication->load(['employee', 'leaveType']);
 
-        return view('backend.pages.HR.leaves.edit', $this->formData(
-            $request,
-            $leaveApplication,
-            $leaveApplication->employee,
-            $this->canManage($user)
-        ));
+        return view('backend.pages.HR.leaves.edit', $this->formData($request, $leaveApplication, $leaveApplication->employee, $this->canManage($user)));
     }
 
-    public function update(
-        LeaveApplicationRequest $request,
-        string $role,
-        LeaveApplication $leaveApplication
-    ): RedirectResponse {
+    public function update(LeaveApplicationRequest $request, string $role, LeaveApplication $leaveApplication): RedirectResponse
+    {
         $user = $request->user();
 
         abort_unless($leaveApplication->isPending(), 403, 'Only pending applications can be edited.');
-        abort_unless(
-            $this->canEdit($user, $leaveApplication),
-            403
-        );
+        abort_unless($this->canEdit($user, $leaveApplication), 403);
 
-        $this->applicationService->update(
-            $leaveApplication,
-            $request->validated(),
-            $request->file('attachment'),
-        );
+        $this->applicationService->update($leaveApplication, $request->validated(), $request->file('attachment'));
 
         return redirect()
             ->route('role.leave-applications.show', [
@@ -244,15 +182,13 @@ class LeaveApplicationController extends Controller
     {
         $user = $request->user();
 
-        $canDeleteOwn = $this->isOwnApplication($user, $leaveApplication)
-            && $user->can('leave-application.delete');
+        $canDeleteOwn = $this->isOwnApplication($user, $leaveApplication) && $user->can('leave-application.delete');
 
         abort_unless($canDeleteOwn || $this->canManage($user), 403);
 
         $this->applicationService->destroyApplication($leaveApplication);
 
-        return redirect(role_route('role.leave-applications.index'))
-            ->with('success', 'Leave application deleted successfully.');
+        return redirect(role_route('role.leave-applications.index'))->with('success', 'Leave application deleted successfully.');
     }
 
     /*
@@ -267,8 +203,7 @@ class LeaveApplicationController extends Controller
 
         $year = (int) $request->input('year', now()->year);
 
-        $balances = $this->balanceService
-            ->getBalancesForEmployee($employee, $year);
+        $balances = $this->balanceService->getBalancesForEmployee($employee, $year);
 
         return view('backend.pages.HR.leaves.balance', [
             'balances' => $balances,
@@ -281,15 +216,9 @@ class LeaveApplicationController extends Controller
     {
         $user = $request->user();
 
-        abort_unless(
-            $user->can('leave-application.cancel') || $this->canManage($user),
-            403
-        );
+        abort_unless($user->can('leave-application.cancel') || $this->canManage($user), 403);
 
-        $this->applicationService->cancel(
-            $leaveApplication,
-            $this->currentEmployee($user),
-        );
+        $this->applicationService->cancel($leaveApplication, $this->currentEmployee($user));
 
         return back()->with('success', 'Leave application cancelled successfully.');
     }
@@ -308,11 +237,7 @@ class LeaveApplicationController extends Controller
             'review_comments' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $this->applicationService->approve(
-            $leaveApplication,
-            $request->user(),
-            $validated['review_comments'] ?? null,
-        );
+        $this->applicationService->approve($leaveApplication, $request->user(), $validated['review_comments'] ?? null);
 
         return back()->with('success', 'Leave application approved successfully.');
     }
@@ -325,11 +250,7 @@ class LeaveApplicationController extends Controller
             'review_comments' => ['required', 'string', 'max:1000'],
         ]);
 
-        $this->applicationService->reject(
-            $leaveApplication,
-            $request->user(),
-            $validated['review_comments'],
-        );
+        $this->applicationService->reject($leaveApplication, $request->user(), $validated['review_comments']);
 
         return back()->with('success', 'Leave application rejected successfully.');
     }
@@ -357,25 +278,14 @@ class LeaveApplicationController extends Controller
         $comments = $validated['review_comments'] ?? null;
         $succeeded = 0;
 
-        $applications = LeaveApplication::query()
-            ->whereIn('id', $validated['ids'])
-            ->pending()
-            ->get();
+        $applications = LeaveApplication::query()->whereIn('id', $validated['ids'])->pending()->get();
 
         foreach ($applications as $application) {
             try {
                 if ($validated['action'] === 'approve') {
-                    $this->applicationService->approve(
-                        $application,
-                        $request->user(),
-                        $comments,
-                    );
+                    $this->applicationService->approve($application, $request->user(), $comments);
                 } else {
-                    $this->applicationService->reject(
-                        $application,
-                        $request->user(),
-                        $comments ?: 'Bulk rejection',
-                    );
+                    $this->applicationService->reject($application, $request->user(), $comments ?: 'Bulk rejection');
                 }
 
                 $succeeded++;
@@ -386,10 +296,7 @@ class LeaveApplicationController extends Controller
             }
         }
 
-        return back()->with(
-            'success',
-            "{$succeeded} leave application(s) processed successfully."
-        );
+        return back()->with('success', "{$succeeded} leave application(s) processed successfully.");
     }
 
     /*
@@ -402,12 +309,7 @@ class LeaveApplicationController extends Controller
     {
         $user = $request->user();
 
-        abort_unless(
-            $user->can('leave-application.list')
-                || $this->canManage($user)
-                || $this->canApprove($user),
-            403
-        );
+        abort_unless($user->can('leave-application.list') || $this->canManage($user) || $this->canApprove($user), 403);
 
         $filters = $request->validate([
             'department_id' => ['nullable', 'integer', 'exists:departments,id'],
@@ -422,10 +324,7 @@ class LeaveApplicationController extends Controller
             ->get(['id', 'name']);
 
         $teams = Team::query()
-            ->when(
-                ! empty($filters['department_id']),
-                fn ($query) => $query->where('department_id', $filters['department_id'])
-            )
+            ->when(!empty($filters['department_id']), fn($query) => $query->where('department_id', $filters['department_id']))
             ->orderBy('name')
             ->get(['id', 'name', 'department_id']);
 
@@ -452,23 +351,16 @@ class LeaveApplicationController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    protected function formData(
-        Request $request,
-        ?LeaveApplication $application,
-        ?Employee $balanceEmployee,
-        bool $canManage
-    ): array {
+    protected function formData(Request $request, ?LeaveApplication $application, ?Employee $balanceEmployee, bool $canManage): array
+    {
         $actingEmployee = $request->user()->employee;
 
-        $balances = $balanceEmployee
-            ? $this->balanceService->getBalancesForEmployee(
-                $balanceEmployee,
-                $application?->start_date?->year ?? now()->year
-            )
-            : collect();
+        $balances = $balanceEmployee ? $this->balanceService->getBalancesForEmployee($balanceEmployee, $application?->start_date?->year ?? now()->year) : collect();
 
         $employees = $canManage
-            ? Employee::query()->orderBy('first_name')->get(['id', 'first_name', 'last_name'])
+            ? Employee::query()
+                ->orderBy('first_name')
+                ->get(['id', 'first_name', 'last_name'])
             : collect();
 
         return [
@@ -492,22 +384,19 @@ class LeaveApplicationController extends Controller
 
     protected function currentEmployee(User $user): Employee
     {
-        return $user->employee
-            ?? abort(403, 'No employee profile is linked to your account.');
+        return $user->employee ?? abort(403, 'No employee profile is linked to your account.');
     }
 
     protected function isOwnApplication(User $user, LeaveApplication $application): bool
     {
-        return $user->employee !== null
-            && (int) $user->employee->id === (int) $application->employee_id;
+        return $user->employee !== null && (int) $user->employee->id === (int) $application->employee_id;
     }
 
     protected function canEdit(User $user, LeaveApplication $application): bool
     {
         $isOwner = $this->isOwnApplication($user, $application);
 
-        return ($isOwner && $user->can('leave-application.create'))
-            || $this->canManage($user);
+        return ($isOwner && $user->can('leave-application.create')) || $this->canManage($user);
     }
 
     protected function canManage(User $user): bool
@@ -517,10 +406,7 @@ class LeaveApplicationController extends Controller
 
     protected function canViewAll(User $user): bool
     {
-        return $this->canManage($user)
-            || $this->canReview($user)
-            || $user->can('leave-application.list')
-            || $user->can('leave-application.view');
+        return $this->canManage($user) || $this->canReview($user) || $user->can('leave-application.list') || $user->can('leave-application.view');
     }
 
     protected function canReview(User $user): bool
@@ -530,22 +416,17 @@ class LeaveApplicationController extends Controller
 
     protected function canApprove(User $user): bool
     {
-        return $user->can('leave-application.approve')
-            || $user->can('leave-application.manage');
+        return $user->can('leave-application.approve') || $user->can('leave-application.manage');
     }
 
     protected function canReject(User $user): bool
     {
-        return $user->can('leave-application.reject')
-            || $user->can('leave-application.manage');
+        return $user->can('leave-application.reject') || $user->can('leave-application.manage');
     }
 
-    protected function serializeApplication(
-        LeaveApplication $application,
-        User $user
-    ): array {
-        $slug = $application->leaveType?->slug
-            ?: Str::slug((string) $application->leaveType?->name);
+    protected function serializeApplication(LeaveApplication $application, User $user): array
+    {
+        $slug = $application->leaveType?->slug ?: Str::slug((string) $application->leaveType?->name);
 
         $isOwner = $this->isOwnApplication($user, $application);
 
@@ -565,9 +446,7 @@ class LeaveApplicationController extends Controller
             'applied_at' => $application->applied_at?->format('d M Y') ?? '—',
             'status' => $application->status,
             'review_comments' => $application->review_comments,
-            'can_cancel' => $isOwner
-                && $application->isPending()
-                && ($user->can('leave-application.cancel') || $this->canManage($user)),
+            'can_cancel' => $isOwner && $application->isPending() && ($user->can('leave-application.cancel') || $this->canManage($user)),
             'approve_url' => role_route('role.leave-applications.approve', [
                 'leaveApplication' => $application->id,
             ]),

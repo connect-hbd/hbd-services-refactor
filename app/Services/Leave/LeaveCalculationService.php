@@ -17,12 +17,8 @@ class LeaveCalculationService
      * "sandwiched" between working leave days are counted as leave days.
      * A half-day request always counts as 0.5.
      */
-    public function calculate(
-        Employee $employee,
-        Carbon $start,
-        Carbon $end,
-        bool $isHalfDay = false
-    ): float {
+    public function calculate(Employee $employee, Carbon $start, Carbon $end, bool $isHalfDay = false): float
+    {
         if ($start->gt($end)) {
             throw ValidationException::withMessages([
                 'end_date' => 'End date must be after or equal to start date.',
@@ -30,7 +26,7 @@ class LeaveCalculationService
         }
 
         if ($isHalfDay) {
-            if (! $start->isSameDay($end)) {
+            if (!$start->isSameDay($end)) {
                 throw ValidationException::withMessages([
                     'end_date' => 'Half-day leave must be for a single day.',
                 ]);
@@ -44,12 +40,8 @@ class LeaveCalculationService
 
         $dates = collect(CarbonPeriod::create($start, $end))->values();
 
-        $workingDates = $dates->filter(function (Carbon $date) use (
-            $weekendDays,
-            $holidays
-        ) {
-            return ! in_array($date->dayOfWeek, $weekendDays, true)
-                && ! in_array($date->toDateString(), $holidays, true);
+        $workingDates = $dates->filter(function (Carbon $date) use ($weekendDays, $holidays) {
+            return !in_array($date->dayOfWeek, $weekendDays, true) && !in_array($date->toDateString(), $holidays, true);
         });
 
         if ($workingDates->isEmpty()) {
@@ -64,10 +56,7 @@ class LeaveCalculationService
         $sandwichedWeekends = 0;
 
         if ($first->lt($last)) {
-            foreach (CarbonPeriod::create(
-                $first->copy()->addDay(),
-                $last->copy()->subDay()
-            ) as $date) {
+            foreach (CarbonPeriod::create($first->copy()->addDay(), $last->copy()->subDay()) as $date) {
                 if (in_array($date->dayOfWeek, $weekendDays, true)) {
                     $sandwichedWeekends++;
                 }
@@ -80,15 +69,12 @@ class LeaveCalculationService
     /**
      * Determine whether the whole requested period is weekends only.
      */
-    public function isPureWeekendLeave(
-        Employee $employee,
-        Carbon $start,
-        Carbon $end
-    ): bool {
+    public function isPureWeekendLeave(Employee $employee, Carbon $start, Carbon $end): bool
+    {
         $weekendDays = $this->getWeekendDays($employee);
 
         foreach (CarbonPeriod::create($start, $end) as $date) {
-            if (! in_array($date->dayOfWeek, $weekendDays, true)) {
+            if (!in_array($date->dayOfWeek, $weekendDays, true)) {
                 return false;
             }
         }
@@ -103,9 +89,7 @@ class LeaveCalculationService
      */
     public function getWeekendDays(Employee $employee): array
     {
-        $employment = $employee->relationLoaded('currentEmployment')
-            ? $employee->currentEmployment
-            : $employee->currentEmployment()->first();
+        $employment = $employee->relationLoaded('currentEmployment') ? $employee->currentEmployment : $employee->currentEmployment()->first();
 
         $days = $employment?->weekend_days;
 
@@ -113,7 +97,7 @@ class LeaveCalculationService
             $days = json_decode($days, true);
         }
 
-        if (! is_array($days) || $days === []) {
+        if (!is_array($days) || $days === []) {
             return config('leave.default_weekend_days', [5, 6]);
         }
 
@@ -128,28 +112,19 @@ class LeaveCalculationService
         return Holiday::query()
             ->active()
             ->where(function ($query) use ($start, $end) {
-                $query->whereBetween('date', [
-                    $start->toDateString(),
-                    $end->toDateString(),
-                ])->orWhere(function ($query) use ($start, $end) {
-                    $query->where('is_multi_day', true)
-                        ->where('date', '<=', $end->toDateString())
-                        ->where('end_date', '>=', $start->toDateString());
+                $query->whereBetween('date', [$start->toDateString(), $end->toDateString()])->orWhere(function ($query) use ($start, $end) {
+                    $query->where('is_multi_day', true)->where('date', '<=', $end->toDateString())->where('end_date', '>=', $start->toDateString());
                 });
             })
             ->get(['date', 'end_date', 'is_multi_day'])
             ->flatMap(function (Holiday $holiday) use ($start, $end) {
                 $holidayStart = Carbon::parse($holiday->date);
-                $holidayEnd = $holiday->is_multi_day && $holiday->end_date
-                    ? Carbon::parse($holiday->end_date)
-                    : $holidayStart->copy();
+                $holidayEnd = $holiday->is_multi_day && $holiday->end_date ? Carbon::parse($holiday->end_date) : $holidayStart->copy();
 
                 $holidayStart = $holidayStart->max($start);
                 $holidayEnd = $holidayEnd->min($end);
 
-                return collect(
-                    CarbonPeriod::create($holidayStart, $holidayEnd)
-                )->map(fn (Carbon $date) => $date->toDateString());
+                return collect(CarbonPeriod::create($holidayStart, $holidayEnd))->map(fn(Carbon $date) => $date->toDateString());
             })
             ->unique()
             ->values()
@@ -161,7 +136,7 @@ class LeaveCalculationService
      */
     public function hasPublicHoliday(Carbon $start, Carbon $end): bool
     {
-        return ! empty($this->getHolidayDates($start, $end));
+        return !empty($this->getHolidayDates($start, $end));
     }
 
     /**
@@ -172,33 +147,21 @@ class LeaveCalculationService
         $holidays = Holiday::query()
             ->active()
             ->where(function ($query) use ($start, $end) {
-                $query->whereBetween('date', [
-                    $start->toDateString(),
-                    $end->toDateString(),
-                ])->orWhere(function ($query) use ($start, $end) {
-                    $query->where('is_multi_day', true)
-                        ->where('date', '<=', $end->toDateString())
-                        ->where('end_date', '>=', $start->toDateString());
+                $query->whereBetween('date', [$start->toDateString(), $end->toDateString()])->orWhere(function ($query) use ($start, $end) {
+                    $query->where('is_multi_day', true)->where('date', '<=', $end->toDateString())->where('end_date', '>=', $start->toDateString());
                 });
             })
             ->get();
 
-        $names = $holidays->map(function (Holiday $holiday) {
-            if ($holiday->is_multi_day && $holiday->end_date) {
-                return sprintf(
-                    '%s (%s - %s)',
-                    $holiday->name,
-                    Carbon::parse($holiday->date)->format('d M'),
-                    Carbon::parse($holiday->end_date)->format('d M Y')
-                );
-            }
+        $names = $holidays
+            ->map(function (Holiday $holiday) {
+                if ($holiday->is_multi_day && $holiday->end_date) {
+                    return sprintf('%s (%s - %s)', $holiday->name, Carbon::parse($holiday->date)->format('d M'), Carbon::parse($holiday->end_date)->format('d M Y'));
+                }
 
-            return sprintf(
-                '%s (%s)',
-                $holiday->name,
-                Carbon::parse($holiday->date)->format('d M Y')
-            );
-        })->implode(', ');
+                return sprintf('%s (%s)', $holiday->name, Carbon::parse($holiday->date)->format('d M Y'));
+            })
+            ->implode(', ');
 
         return "Your leave period overlaps with public holiday(s): {$names}.";
     }

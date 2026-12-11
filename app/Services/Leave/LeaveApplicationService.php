@@ -17,11 +17,7 @@ use Throwable;
 
 class LeaveApplicationService
 {
-    public function __construct(
-        protected LeaveCalculationService $calculationService,
-        protected LeaveBalanceService $balanceService,
-        protected LeaveApprovalService $approvalService,
-    ) {}
+    public function __construct(protected LeaveCalculationService $calculationService, protected LeaveBalanceService $balanceService, protected LeaveApprovalService $approvalService) {}
 
     /*
     |--------------------------------------------------------------------------
@@ -40,71 +36,41 @@ class LeaveApplicationService
     /**
      * Paginated list for a single employee's own history.
      */
-    public function getEmployeeApplications(
-        Employee $employee,
-        array $filters = []
-    ): LengthAwarePaginator {
+    public function getEmployeeApplications(Employee $employee, array $filters = []): LengthAwarePaginator
+    {
         return $this->getApplications($filters, $employee->id, 10);
     }
 
-    protected function getApplications(
-        array $filters = [],
-        ?int $employeeId = null,
-        int $defaultPerPage = 15
-    ): LengthAwarePaginator {
+    protected function getApplications(array $filters = [], ?int $employeeId = null, int $defaultPerPage = 15): LengthAwarePaginator
+    {
         $perPage = (int) ($filters['per_page'] ?? $defaultPerPage);
 
         return LeaveApplication::query()
-            ->with([
-                'employee.currentEmployment.designation',
-                'leaveType',
-                'reviewer',
-            ])
-            ->when(
-                $employeeId !== null,
-                fn (Builder $query) => $query->where('employee_id', $employeeId)
-            )
-            ->when(
-                $employeeId === null && ! empty($filters['employee_id']),
-                fn (Builder $query) => $query->where('employee_id', $filters['employee_id'])
-            )
-            ->when(
-                ! empty($filters['status']),
-                fn (Builder $query) => $query->where('status', $filters['status'])
-            )
-            ->when(
-                ! empty($filters['leave_type_id']),
-                fn (Builder $query) => $query->where('leave_type_id', $filters['leave_type_id'])
-            )
-            ->when(
-                ! empty($filters['search']),
-                function (Builder $query) use ($filters) {
-                    $search = trim((string) $filters['search']);
+            ->with(['employee.currentEmployment.designation', 'leaveType', 'reviewer'])
+            ->when($employeeId !== null, fn(Builder $query) => $query->where('employee_id', $employeeId))
+            ->when($employeeId === null && !empty($filters['employee_id']), fn(Builder $query) => $query->where('employee_id', $filters['employee_id']))
+            ->when(!empty($filters['status']), fn(Builder $query) => $query->where('status', $filters['status']))
+            ->when(!empty($filters['leave_type_id']), fn(Builder $query) => $query->where('leave_type_id', $filters['leave_type_id']))
+            ->when(!empty($filters['search']), function (Builder $query) use ($filters) {
+                $search = trim((string) $filters['search']);
 
-                    $query->where(function (Builder $query) use ($search) {
-                        $query->where('reason', 'like', "%{$search}%")
-                            ->orWhereHas('leaveType', function (Builder $leaveType) use ($search) {
-                                $leaveType->where('name', 'like', "%{$search}%");
-                            })
-                            ->orWhereHas('employee', function (Builder $employee) use ($search) {
-                                $employee->where('first_name', 'like', "%{$search}%")
-                                    ->orWhere('last_name', 'like', "%{$search}%")
-                                    ->orWhereHas('user', function (Builder $user) use ($search) {
-                                        $user->where('name', 'like', "%{$search}%")
-                                            ->orWhere('email', 'like', "%{$search}%");
-                                    });
-                            });
-                    });
-                }
-            )
-            ->when(
-                ! empty($filters['start_date']) && ! empty($filters['end_date']),
-                fn (Builder $query) => $query->whereDate(
-                    'start_date',
-                    '<=',
-                    $filters['end_date']
-                )->whereDate('end_date', '>=', $filters['start_date'])
-            )
+                $query->where(function (Builder $query) use ($search) {
+                    $query
+                        ->where('reason', 'like', "%{$search}%")
+                        ->orWhereHas('leaveType', function (Builder $leaveType) use ($search) {
+                            $leaveType->where('name', 'like', "%{$search}%");
+                        })
+                        ->orWhereHas('employee', function (Builder $employee) use ($search) {
+                            $employee
+                                ->where('first_name', 'like', "%{$search}%")
+                                ->orWhere('last_name', 'like', "%{$search}%")
+                                ->orWhereHas('user', function (Builder $user) use ($search) {
+                                    $user->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%");
+                                });
+                        });
+                });
+            })
+            ->when(!empty($filters['start_date']) && !empty($filters['end_date']), fn(Builder $query) => $query->whereDate('start_date', '<=', $filters['end_date'])->whereDate('end_date', '>=', $filters['start_date']))
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
             ->latest('applied_at')
             ->paginate($perPage)
@@ -116,10 +82,7 @@ class LeaveApplicationService
      */
     public function countPendingFor(Employee $employee): int
     {
-        return LeaveApplication::query()
-            ->forEmployee($employee->id)
-            ->pending()
-            ->count();
+        return LeaveApplication::query()->forEmployee($employee->id)->pending()->count();
     }
 
     /*
@@ -128,36 +91,18 @@ class LeaveApplicationService
     |--------------------------------------------------------------------------
     */
 
-    public function submit(
-        Employee $employee,
-        array $data,
-        ?UploadedFile $attachment = null
-    ): LeaveApplication {
-        $leaveType = LeaveType::query()
-            ->active()
-            ->findOrFail($data['leave_type_id']);
+    public function submit(Employee $employee, array $data, ?UploadedFile $attachment = null): LeaveApplication
+    {
+        $leaveType = LeaveType::query()->active()->findOrFail($data['leave_type_id']);
 
         $start = Carbon::parse($data['start_date'])->startOfDay();
         $end = Carbon::parse($data['end_date'])->startOfDay();
         $isHalfDay = (bool) ($data['is_half_day'] ?? false);
-        $halfDayType = $isHalfDay ? ($data['half_day_type'] ?? null) : null;
+        $halfDayType = $isHalfDay ? $data['half_day_type'] ?? null : null;
 
-        $this->validateApplication(
-            $employee,
-            $start,
-            $end,
-            $leaveType,
-            $isHalfDay,
-            $halfDayType,
-            $attachment !== null
-        );
+        $this->validateApplication($employee, $start, $end, $leaveType, $isHalfDay, $halfDayType, $attachment !== null);
 
-        $totalDays = $this->calculationService->calculate(
-            $employee,
-            $start,
-            $end,
-            $isHalfDay
-        );
+        $totalDays = $this->calculationService->calculate($employee, $start, $end, $isHalfDay);
 
         if ($totalDays <= 0) {
             throw ValidationException::withMessages([
@@ -167,29 +112,12 @@ class LeaveApplicationService
 
         $this->calculationService->validateMaximumDays($totalDays);
 
-        $this->validateBalance(
-            $employee,
-            $leaveType,
-            $totalDays,
-            $start->year
-        );
+        $this->validateBalance($employee, $leaveType, $totalDays, $start->year);
 
-        $attachmentPath = $attachment
-            ? $attachment->store('leave-attachments', $this->disk())
-            : null;
+        $attachmentPath = $attachment ? $attachment->store('leave-attachments', $this->disk()) : null;
 
         try {
-            return DB::transaction(function () use (
-                $employee,
-                $leaveType,
-                $start,
-                $end,
-                $totalDays,
-                $isHalfDay,
-                $halfDayType,
-                $data,
-                $attachmentPath
-            ) {
+            return DB::transaction(function () use ($employee, $leaveType, $start, $end, $totalDays, $isHalfDay, $halfDayType, $data, $attachmentPath) {
                 $application = LeaveApplication::create([
                     'employee_id' => $employee->id,
                     'leave_type_id' => $leaveType->id,
@@ -223,43 +151,24 @@ class LeaveApplicationService
     |--------------------------------------------------------------------------
     */
 
-    public function update(
-        LeaveApplication $application,
-        array $data,
-        ?UploadedFile $attachment = null
-    ): LeaveApplication {
-        if (! $application->isPending()) {
+    public function update(LeaveApplication $application, array $data, ?UploadedFile $attachment = null): LeaveApplication
+    {
+        if (!$application->isPending()) {
             throw ValidationException::withMessages([
                 'status' => 'Only pending leave applications can be edited.',
             ]);
         }
 
-        $leaveType = LeaveType::query()
-            ->active()
-            ->findOrFail($data['leave_type_id']);
+        $leaveType = LeaveType::query()->active()->findOrFail($data['leave_type_id']);
 
         $start = Carbon::parse($data['start_date'])->startOfDay();
         $end = Carbon::parse($data['end_date'])->startOfDay();
         $isHalfDay = (bool) ($data['is_half_day'] ?? false);
-        $halfDayType = $isHalfDay ? ($data['half_day_type'] ?? null) : null;
+        $halfDayType = $isHalfDay ? $data['half_day_type'] ?? null : null;
 
-        $this->validateApplication(
-            $application->employee,
-            $start,
-            $end,
-            $leaveType,
-            $isHalfDay,
-            $halfDayType,
-            $attachment !== null || $application->attachment !== null,
-            $application->id
-        );
+        $this->validateApplication($application->employee, $start, $end, $leaveType, $isHalfDay, $halfDayType, $attachment !== null || $application->attachment !== null, $application->id);
 
-        $totalDays = $this->calculationService->calculate(
-            $application->employee,
-            $start,
-            $end,
-            $isHalfDay
-        );
+        $totalDays = $this->calculationService->calculate($application->employee, $start, $end, $isHalfDay);
 
         if ($totalDays <= 0) {
             throw ValidationException::withMessages([
@@ -269,29 +178,15 @@ class LeaveApplicationService
 
         $this->calculationService->validateMaximumDays($totalDays);
 
-        $newAttachmentPath = $attachment
-            ? $attachment->store('leave-attachments', $this->disk())
-            : null;
+        $newAttachmentPath = $attachment ? $attachment->store('leave-attachments', $this->disk()) : null;
 
         $oldAttachmentPath = $application->attachment;
 
         try {
-            DB::transaction(function () use (
-                $application,
-                $leaveType,
-                $start,
-                $end,
-                $totalDays,
-                $isHalfDay,
-                $halfDayType,
-                $data,
-                $newAttachmentPath
-            ) {
-                $application = LeaveApplication::query()
-                    ->lockForUpdate()
-                    ->findOrFail($application->id);
+            DB::transaction(function () use ($application, $leaveType, $start, $end, $totalDays, $isHalfDay, $halfDayType, $data, $newAttachmentPath) {
+                $application = LeaveApplication::query()->lockForUpdate()->findOrFail($application->id);
 
-                if (! $application->isPending()) {
+                if (!$application->isPending()) {
                     throw ValidationException::withMessages([
                         'status' => 'Only pending leave applications can be edited.',
                     ]);
@@ -301,12 +196,7 @@ class LeaveApplicationService
                 // and reserve again against the updated period.
                 $this->balanceService->release($application);
 
-                $this->validateBalance(
-                    $application->employee,
-                    $leaveType,
-                    $totalDays,
-                    $start->year
-                );
+                $this->validateBalance($application->employee, $leaveType, $totalDays, $start->year);
 
                 $attributes = [
                     'leave_type_id' => $leaveType->id,
@@ -352,20 +242,16 @@ class LeaveApplicationService
     /**
      * Cancel an employee's own pending application.
      */
-    public function cancel(
-        LeaveApplication $application,
-        Employee $employee
-    ): void {
+    public function cancel(LeaveApplication $application, Employee $employee): void
+    {
         DB::transaction(function () use ($application, $employee) {
-            $application = LeaveApplication::query()
-                ->lockForUpdate()
-                ->findOrFail($application->id);
+            $application = LeaveApplication::query()->lockForUpdate()->findOrFail($application->id);
 
             if ($application->employee_id !== $employee->id) {
                 abort(403, 'You cannot cancel another employee\'s leave.');
             }
 
-            if (! $application->isPending()) {
+            if (!$application->isPending()) {
                 throw ValidationException::withMessages([
                     'status' => 'Only pending leave applications can be cancelled.',
                 ]);
@@ -385,11 +271,9 @@ class LeaveApplicationService
     public function destroyApplication(LeaveApplication $application): void
     {
         DB::transaction(function () use ($application) {
-            $application = LeaveApplication::query()
-                ->lockForUpdate()
-                ->findOrFail($application->id);
+            $application = LeaveApplication::query()->lockForUpdate()->findOrFail($application->id);
 
-            if (! $application->isPending()) {
+            if (!$application->isPending()) {
                 throw ValidationException::withMessages([
                     'status' => 'Only pending leave applications can be deleted.',
                 ]);
@@ -413,18 +297,12 @@ class LeaveApplicationService
     |--------------------------------------------------------------------------
     */
 
-    public function approve(
-        LeaveApplication $application,
-        User $reviewer,
-        ?string $comments = null
-    ): void {
+    public function approve(LeaveApplication $application, User $reviewer, ?string $comments = null): void
+    {
         DB::transaction(function () use ($application, $reviewer, $comments) {
-            $application = LeaveApplication::query()
-                ->with('leaveType')
-                ->lockForUpdate()
-                ->findOrFail($application->id);
+            $application = LeaveApplication::query()->with('leaveType')->lockForUpdate()->findOrFail($application->id);
 
-            if (! $application->isPending()) {
+            if (!$application->isPending()) {
                 throw ValidationException::withMessages([
                     'status' => 'Only pending applications can be approved.',
                 ]);
@@ -441,18 +319,12 @@ class LeaveApplicationService
         });
     }
 
-    public function reject(
-        LeaveApplication $application,
-        User $reviewer,
-        string $comments
-    ): void {
+    public function reject(LeaveApplication $application, User $reviewer, string $comments): void
+    {
         DB::transaction(function () use ($application, $reviewer, $comments) {
-            $application = LeaveApplication::query()
-                ->with('leaveType')
-                ->lockForUpdate()
-                ->findOrFail($application->id);
+            $application = LeaveApplication::query()->with('leaveType')->lockForUpdate()->findOrFail($application->id);
 
-            if (! $application->isPending()) {
+            if (!$application->isPending()) {
                 throw ValidationException::withMessages([
                     'status' => 'Only pending applications can be rejected.',
                 ]);
@@ -475,12 +347,9 @@ class LeaveApplicationService
     public function revert(LeaveApplication $application): void
     {
         DB::transaction(function () use ($application) {
-            $application = LeaveApplication::query()
-                ->with('leaveType')
-                ->lockForUpdate()
-                ->findOrFail($application->id);
+            $application = LeaveApplication::query()->with('leaveType')->lockForUpdate()->findOrFail($application->id);
 
-            if (! $this->canRevert($application)) {
+            if (!$this->canRevert($application)) {
                 throw ValidationException::withMessages([
                     'status' => 'This leave application cannot be reverted.',
                 ]);
@@ -499,8 +368,7 @@ class LeaveApplicationService
 
     public function canRevert(LeaveApplication $application): bool
     {
-        return $application->isApproved()
-            && $application->start_date->isAfter(today());
+        return $application->isApproved() && $application->start_date->isAfter(today());
     }
 
     /*
@@ -509,16 +377,8 @@ class LeaveApplicationService
     |--------------------------------------------------------------------------
     */
 
-    protected function validateApplication(
-        Employee $employee,
-        Carbon $start,
-        Carbon $end,
-        LeaveType $leaveType,
-        bool $isHalfDay,
-        ?string $halfDayType,
-        bool $hasAttachment,
-        ?int $exceptId = null
-    ): void {
+    protected function validateApplication(Employee $employee, Carbon $start, Carbon $end, LeaveType $leaveType, bool $isHalfDay, ?string $halfDayType, bool $hasAttachment, ?int $exceptId = null): void
+    {
         if ($start->gt($end)) {
             throw ValidationException::withMessages([
                 'end_date' => 'End date must be after or equal to start date.',
@@ -531,13 +391,13 @@ class LeaveApplicationService
             ]);
         }
 
-        if ($isHalfDay && ! $start->isSameDay($end)) {
+        if ($isHalfDay && !$start->isSameDay($end)) {
             throw ValidationException::withMessages([
                 'end_date' => 'Half-day leave must be for a single day.',
             ]);
         }
 
-        if ($isHalfDay && ! in_array($halfDayType, ['first_half', 'second_half'], true)) {
+        if ($isHalfDay && !in_array($halfDayType, ['first_half', 'second_half'], true)) {
             throw ValidationException::withMessages([
                 'half_day_type' => 'Please select first half or second half.',
             ]);
@@ -557,30 +417,20 @@ class LeaveApplicationService
 
         if ($this->calculationService->hasPublicHoliday($start, $end)) {
             throw ValidationException::withMessages([
-                'start_date' => $this->calculationService
-                    ->getHolidayErrorMessage($start, $end),
+                'start_date' => $this->calculationService->getHolidayErrorMessage($start, $end),
             ]);
         }
 
-        if ($leaveType->requires_document && ! $hasAttachment) {
+        if ($leaveType->requires_document && !$hasAttachment) {
             throw ValidationException::withMessages([
                 'attachment' => "A supporting document is required for {$leaveType->name}.",
             ]);
         }
     }
 
-    protected function validateBalance(
-        Employee $employee,
-        LeaveType $leaveType,
-        float $days,
-        int $year
-    ): void {
-        if (! $this->balanceService->hasSufficientBalance(
-            $employee,
-            $leaveType,
-            $days,
-            $year
-        )) {
+    protected function validateBalance(Employee $employee, LeaveType $leaveType, float $days, int $year): void
+    {
+        if (!$this->balanceService->hasSufficientBalance($employee, $leaveType, $days, $year)) {
             throw ValidationException::withMessages([
                 'leave_type_id' => "Insufficient balance for {$leaveType->name}.",
             ]);
@@ -590,22 +440,12 @@ class LeaveApplicationService
     /**
      * Check for overlapping pending/approved applications.
      */
-    public function hasOverlappingLeave(
-        Employee $employee,
-        Carbon $start,
-        Carbon $end,
-        ?int $exceptId = null
-    ): bool {
+    public function hasOverlappingLeave(Employee $employee, Carbon $start, Carbon $end, ?int $exceptId = null): bool
+    {
         return LeaveApplication::query()
             ->forEmployee($employee->id)
-            ->whereIn('status', [
-                LeaveApplication::STATUS_PENDING,
-                LeaveApplication::STATUS_APPROVED,
-            ])
-            ->when(
-                $exceptId,
-                fn (Builder $query) => $query->where('id', '!=', $exceptId)
-            )
+            ->whereIn('status', [LeaveApplication::STATUS_PENDING, LeaveApplication::STATUS_APPROVED])
+            ->when($exceptId, fn(Builder $query) => $query->where('id', '!=', $exceptId))
             ->whereDate('start_date', '<=', $end->toDateString())
             ->whereDate('end_date', '>=', $start->toDateString())
             ->exists();

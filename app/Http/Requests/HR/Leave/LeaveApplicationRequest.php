@@ -10,52 +10,25 @@ class LeaveApplicationRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return $this->user()?->can('leave-application.create') ?? false;
     }
 
     public function rules(): array
     {
         return [
-            'employee_id' => [
-                'nullable',
-                'integer',
-                'exists:employees,id',
-            ],
+            'employee_id' => ['nullable', 'integer', 'exists:employees,id'],
 
-            'leave_type_id' => [
-                'required',
-                'integer',
-                'exists:leave_types,id',
-            ],
+            'leave_type_id' => ['required', 'integer', 'exists:leave_types,id'],
 
-            'start_date' => [
-                'required',
-                'date',
-            ],
+            'start_date' => ['required', 'date'],
 
-            'end_date' => [
-                'required',
-                'date',
-                'after_or_equal:start_date',
-            ],
+            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
 
-            'is_half_day' => [
-                'nullable',
-                'boolean',
-            ],
+            'is_half_day' => ['nullable', 'boolean'],
 
-            'half_day_type' => [
-                Rule::requiredIf(fn() => $this->boolean('is_half_day')),
-                'nullable',
-                Rule::in(['first_half', 'second_half']),
-            ],
+            'half_day_type' => [Rule::requiredIf(fn() => $this->boolean('is_half_day')), 'nullable', Rule::in(['first_half', 'second_half'])],
 
-            'reason' => [
-                'required',
-                'string',
-                'min:10',
-                'max:2000',
-            ],
+            'reason' => ['required', 'string', 'min:10', 'max:2000'],
 
             'attachment' => [
                 'nullable',
@@ -72,37 +45,16 @@ class LeaveApplicationRequest extends FormRequest
             $startDate = $this->input('start_date');
             $endDate = $this->input('end_date');
 
-            if (
-                $this->boolean('is_half_day') &&
-                $startDate &&
-                $endDate &&
-                $startDate !== $endDate
-            ) {
-                $validator->errors()->add(
-                    'end_date',
-                    'Half-day leave must be for a single date.'
-                );
+            if ($this->boolean('is_half_day') && $startDate && $endDate && $startDate !== $endDate) {
+                $validator->errors()->add('end_date', 'Half-day leave must be for a single date.');
             }
 
-            if (
-                ! $this->boolean('is_half_day') &&
-                $this->filled('half_day_type')
-            ) {
-                $validator->errors()->add(
-                    'half_day_type',
-                    'Half-day type is not required for full-day leave.'
-                );
+            if (!$this->boolean('is_half_day') && $this->filled('half_day_type')) {
+                $validator->errors()->add('half_day_type', 'Half-day type is not required for full-day leave.');
             }
 
-            if (
-                $this->isMethod('post') &&
-                $this->user()?->can('leave-application.manage') &&
-                ! $this->filled('employee_id')
-            ) {
-                $validator->errors()->add(
-                    'employee_id',
-                    'Please select the employee this leave is for.'
-                );
+            if ($this->isMethod('post') && $this->user()?->can('leave-application.manage') && !$this->filled('employee_id')) {
+                $validator->errors()->add('employee_id', 'Please select the employee this leave is for.');
             }
         });
     }

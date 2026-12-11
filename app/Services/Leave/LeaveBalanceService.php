@@ -16,10 +16,8 @@ class LeaveBalanceService
      * Return a balance row for every active leave type for the given year.
      * Rows are created on demand so newly configured leave types appear.
      */
-    public function getBalancesForEmployee(
-        Employee $employee,
-        ?int $year = null
-    ): Collection {
+    public function getBalancesForEmployee(Employee $employee, ?int $year = null): Collection
+    {
         $year ??= (int) now()->year;
 
         return LeaveType::query()
@@ -27,11 +25,7 @@ class LeaveBalanceService
             ->orderBy('name')
             ->get()
             ->map(function (LeaveType $leaveType) use ($employee, $year) {
-                $balance = $this->getOrCreateBalance(
-                    $employee,
-                    $leaveType,
-                    $year
-                );
+                $balance = $this->getOrCreateBalance($employee, $leaveType, $year);
 
                 $balance->setRelation('leaveType', $leaveType);
 
@@ -42,11 +36,8 @@ class LeaveBalanceService
     /**
      * Get or create an employee leave balance row.
      */
-    public function getOrCreateBalance(
-        Employee $employee,
-        LeaveType $leaveType,
-        int $year
-    ): LeaveBalance {
+    public function getOrCreateBalance(Employee $employee, LeaveType $leaveType, int $year): LeaveBalance
+    {
         return LeaveBalance::firstOrCreate(
             [
                 'employee_id' => $employee->id,
@@ -57,7 +48,7 @@ class LeaveBalanceService
                 'total_allocated' => $leaveType->max_days_per_year,
                 'used' => 0,
                 'pending' => 0,
-            ]
+            ],
         );
     }
 
@@ -69,7 +60,7 @@ class LeaveBalanceService
         DB::transaction(function () use ($application) {
             $application->loadMissing('leaveType');
 
-            if (! $this->requiresBalance($application)) {
+            if (!$this->requiresBalance($application)) {
                 return;
             }
 
@@ -78,9 +69,7 @@ class LeaveBalanceService
 
             if ($days > $balance->available) {
                 throw ValidationException::withMessages([
-                    'leave_type_id' => 'Insufficient leave balance. Available: '
-                        . number_format($balance->available, 2)
-                        . ' days.',
+                    'leave_type_id' => 'Insufficient leave balance. Available: ' . number_format($balance->available, 2) . ' days.',
                 ]);
             }
 
@@ -97,7 +86,7 @@ class LeaveBalanceService
         DB::transaction(function () use ($application) {
             $application->loadMissing('leaveType');
 
-            if (! $this->requiresBalance($application)) {
+            if (!$this->requiresBalance($application)) {
                 return;
             }
 
@@ -118,7 +107,7 @@ class LeaveBalanceService
         DB::transaction(function () use ($application) {
             $application->loadMissing('leaveType');
 
-            if (! $this->requiresBalance($application)) {
+            if (!$this->requiresBalance($application)) {
                 return;
             }
 
@@ -138,7 +127,7 @@ class LeaveBalanceService
         DB::transaction(function () use ($application) {
             $application->loadMissing('leaveType');
 
-            if (! $this->requiresBalance($application)) {
+            if (!$this->requiresBalance($application)) {
                 return;
             }
 
@@ -154,13 +143,9 @@ class LeaveBalanceService
     /**
      * Check whether an employee has enough remaining balance.
      */
-    public function hasSufficientBalance(
-        Employee $employee,
-        LeaveType $leaveType,
-        float $days,
-        int $year
-    ): bool {
-        if (! $leaveType->is_paid) {
+    public function hasSufficientBalance(Employee $employee, LeaveType $leaveType, float $days, int $year): bool
+    {
+        if (!$leaveType->is_paid) {
             return true;
         }
 
@@ -180,20 +165,12 @@ class LeaveBalanceService
     /**
      * Lock the balance row for concurrent balance updates.
      */
-    protected function getLockedBalance(
-        LeaveApplication $application
-    ): LeaveBalance {
+    protected function getLockedBalance(LeaveApplication $application): LeaveBalance
+    {
         $application->loadMissing(['leaveType', 'employee']);
 
-        $balance = $this->getOrCreateBalance(
-            $application->employee,
-            $application->leaveType,
-            $application->start_date->year
-        );
+        $balance = $this->getOrCreateBalance($application->employee, $application->leaveType, $application->start_date->year);
 
-        return LeaveBalance::query()
-            ->whereKey($balance->id)
-            ->lockForUpdate()
-            ->firstOrFail();
+        return LeaveBalance::query()->whereKey($balance->id)->lockForUpdate()->firstOrFail();
     }
 }
